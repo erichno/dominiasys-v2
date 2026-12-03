@@ -1,0 +1,11 @@
+.module-placeholder {
+  display: grid;
+  gap: 1rem;
+  max-width: 640px;
+}
+.module-placeholder h1 {
+  font-size: clamp(1.6rem, 3vw, 2.25rem);
+}
+.module-placeholder p {
+  color: var(--text-muted);
+}

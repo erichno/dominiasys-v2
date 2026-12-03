@@ -1,0 +1,10 @@
+import { accessControlManifest } from '@/features/access-control'
+import { businessLineManifests } from '@/features/business-lines'
+import type { FeatureManifest } from '@/shared/kernel/feature-manifest'
+
+/**
+ * Registro das features do painel. Menu, dashboard e rotas se montam a partir daqui.
+ * Para incluir uma feature: crie o manifest dela e acrescente-o abaixo — e registre a permissão no
+ * banco numa migration (`select public.register_feature(...)`), nunca reescrevendo as anteriores.
+ */
+export const featureManifests: readonly FeatureManifest[] = [...businessLineManifests, accessControlManifest]

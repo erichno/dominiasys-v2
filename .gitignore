@@ -1,0 +1,19 @@
+node_modules
+dist
+*.log
+.DS_Store
+.idea
+.vscode/*
+!.vscode/extensions.json
+*.local
+
+# Ambiente (segredos nunca entram no repositório)
+.env
+.env.*
+!.env.example
+supabase/functions/.env
+supabase/.temp
+supabase/.branches
+
+.vercel
+coverage
