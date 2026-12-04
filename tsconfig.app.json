@@ -24,5 +24,14 @@
 
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src", "supabase/functions/users/rules.ts", "supabase/functions/users/rules.test.ts"]
+  "include": [
+    "src",
+    "supabase/functions/users/rules.ts",
+    "supabase/functions/users/rules.test.ts",
+    "supabase/functions/ai-settings/rules.ts",
+    "supabase/functions/ai-settings/rules.test.ts",
+    "supabase/functions/_shared/ai"
+  ],
+  // Composição e adaptador do banco usam Deno/npm: — verificados pelo Deno, não aqui.
+  "exclude": ["supabase/functions/_shared/ai/index.ts", "supabase/functions/_shared/ai/supabase-store.ts"]
 }

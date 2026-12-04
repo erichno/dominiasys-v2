@@ -5,6 +5,7 @@ import { App } from './app/App'
 import { composeServices } from './app/composition-root'
 import { readConfig } from './app/config'
 import { AuthProvider } from '@/features/access-control'
+import { AiCenterProvider } from '@/features/ai-center'
 import { BoardsProvider } from '@/features/boards'
 import { ClientsProvider } from '@/features/clients'
 import { ContractsProvider } from '@/features/contracts'
@@ -34,15 +35,17 @@ if (!configResult.ok) {
     <StrictMode>
       <BrowserRouter>
         <AuthProvider services={services.accessControl}>
-          <BoardsProvider services={services.boards}>
-            <ClientsProvider services={services.clients}>
-              <ProposalsProvider services={services.proposals}>
-                <ContractsProvider services={services.contracts}>
-                  <App contactUrl={configResult.config.contactUrl} />
-                </ContractsProvider>
-              </ProposalsProvider>
-            </ClientsProvider>
-          </BoardsProvider>
+          <AiCenterProvider services={services.aiCenter}>
+            <BoardsProvider services={services.boards}>
+              <ClientsProvider services={services.clients}>
+                <ProposalsProvider services={services.proposals}>
+                  <ContractsProvider services={services.contracts}>
+                    <App contactUrl={configResult.config.contactUrl} />
+                  </ContractsProvider>
+                </ProposalsProvider>
+              </ClientsProvider>
+            </BoardsProvider>
+          </AiCenterProvider>
         </AuthProvider>
       </BrowserRouter>
     </StrictMode>,

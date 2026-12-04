@@ -27,13 +27,16 @@ src/
     clients/           clientes (empresa ou pessoa) e contatos
     proposals/         propostas comerciais com itens por linha de negócio (Consulting/Solutions/Academy/Products)
     contracts/         modelos de contrato com variáveis, contratos gerados da proposta, impressão/PDF
+    ai-center/         Central de IA: chaves dos provedores, catálogo de modelos, modelo de cada uso; useAiAvailable
     workspace/         casca da área logada (menu por permissão, dashboard)
     landing/           página principal pública (conteúdo da Apresentação Comercial)
     business-lines/    Consulting/Solutions/Academy/Products (placeholders com permissão)
 supabase/
   migrations/          schema: perfis, registro de features/permissões, auditoria, quadros, comercial
   functions/users/     Edge Function de gestão de usuários (+ rules.ts puro e testado)
-  tests/               pgTAP: controle de acesso, quadros e comercial
+  functions/ai-settings/  Edge Function da Central de IA: o que envolve a chave (conectar, catálogo, testar)
+  functions/_shared/ai/   GATEWAY DE IA para todas as Edge Functions (hexagonal: domínio, portas, provedores)
+  tests/               pgTAP: controle de acesso, quadros, comercial e Central de IA
 ```
 
 ## Regra de dependência (verificada por `npm run check:architecture`)
@@ -97,6 +100,22 @@ Três features independentes (cada uma com a própria permissão: `clientes`, `p
 - O **modelo de partida** (`starter-template.ts`) é um ponto de partida, não aconselhamento jurídico: revisar com quem responde juridicamente pela Domínia (os dados da Domínia ficam como `[preencher: …]`).
 - **Fora desta rodada**: área do cliente (aprovar proposta e assinar online), assinatura eletrônica, editor rico e importação de .docx, cobrança/pagamentos, perfil da empresa (dados da Domínia como variáveis).
 
+## Central de IA (feature `ai-center`)
+
+Configura a IA **uma vez** e a entrega para a aplicação toda. Inspirada em "Configurações → Inteligência artificial" do projeto de referência, com estas decisões:
+
+- **A aplicação fala em _usos_, não em modelos.** Cada funcionalidade registra o seu uso (`register_ai_purpose('propostas.resumo', …)`, aditivo e idempotente como `register_feature`). Na área **Modelos** o superadmin escolhe o modelo **padrão** e, se quiser, um modelo próprio por uso. Quem chama a IA nunca sabe o provedor: trocar de modelo não muda código. No projeto de referência isso se chamava "prompts com modelo por prompt" e o modelo em uso era um só.
+- **Uma regra só para escolher o modelo**: `public.ai_model_for(uso)` — o modelo próprio, se habilitado e com o provedor conectado; senão o do `padrao`; senão nenhum (IA desligada para aquele uso). O gateway do servidor usa essa função; `public.ai_available(uso)` responde a qualquer pessoa ativa se há IA (sem revelar provedor/modelo); `domain/ai-center.ts` só espelha a regra para mostrar na tela.
+- **Chave no Supabase Vault**, cifrada (`ai_provider:<id>`), lida só por `ai_provider_key()` com a chave de serviço. O navegador recebe os 4 últimos caracteres. No projeto de referência a chave ficava numa tabela sem política; o Vault a cifra em repouso.
+- **A chave é validada antes de ser guardada**: a Edge Function `ai-settings` busca os modelos no provedor com a chave colada; se o provedor recusa, nada é salvo. Chave e catálogo são gravados numa transação (`ai_save_provider`).
+- **Navegador × Edge Function**: o que envolve a chave (conectar, atualizar catálogo, desconectar, testar) passa pela função; o que não envolve (habilitar modelo, escolher o modelo de um uso) vai direto ao banco com RLS (`has_perm('ia', 2)`) e privilégios por coluna. Autor e data vêm do servidor (gatilho).
+- **Nada aponta para o vazio**: escolha de uso referencia o modelo do catálogo (FK). Modelo que some do provedor (ou provedor desconectado) leva junto a escolha — o uso volta ao padrão e a tela avisa quais usos foram afetados. Desabilitar um modelo em uso é recusado (gatilho) e escolher modelo desabilitado também.
+- **Rastro**: `ai_audit_log` (conectar, atualizar, desconectar, habilitar, escolher; append-only, nem a chave de serviço altera) e `ai_usage_log` (cada chamada: uso, modelo, tokens, tempo, erro). A tela de modelos mostra chamadas e tokens dos últimos 30 dias por uso.
+- **Gateway hexagonal no servidor** (`supabase/functions/_shared/ai`): `domain.ts` (tipos, erros com mensagem de tela, regras puras) · `ports.ts` (ProviderAdapter, AiConfigStore, UsageRecorder, HttpTransport) · `gateway.ts` (caso de uso `complete`/`isAvailable`) · `providers/` (Anthropic, Gemini e o protocolo compatível com OpenAI, usado por OpenAI, Groq e NVIDIA) · `supabase-store.ts` (adaptador do banco) · `index.ts` (composição: `createAi(admin)`). Tudo menos os dois últimos é puro e testado no Vitest com transporte HTTP falso; erros do provedor viram mensagens em português e a chave nunca aparece em erro.
+- **Provedor novo** = linha em `ai_providers` (migration) + adaptador em `providers/` + id em `AI_PROVIDER_IDS`.
+- **Teste local sem gastar**: `AI_MOCK_URL` (em `supabase/functions/.env`) aponta todos os provedores para um simulador (`<url>/<provedor>`).
+- **Fora desta rodada** (existem na referência): edição de prompts pela tela, tabela de preços/custo estimado e orçamento mensal, transcrição de áudio e imagens no pedido.
+
 ## Governança de usuários
 
 Decidida no servidor (`supabase/functions/users/rules.ts`, pura e testada) e espelhada no front (`domain/team-rules.ts`) só para esconder o que seria recusado:
@@ -109,9 +128,10 @@ Decidida no servidor (`supabase/functions/users/rules.ts`, pura e testada) e esp
 
 ## Testes
 
-| Camada                            | Ferramenta                 | Onde                                     |
-| --------------------------------- | -------------------------- | ---------------------------------------- |
-| domínio, casos de uso, telas      | Vitest (+ Testing Library) | `src/**/*.test.ts(x)`                    |
-| regras da Edge Function           | Vitest                     | `supabase/functions/users/rules.test.ts` |
-| banco (RLS, permissões, gatilhos) | pgTAP                      | `supabase/tests/*.sql`                   |
-| fronteiras de arquitetura         | script                     | `scripts/check-architecture.mjs`         |
+| Camada                            | Ferramenta                 | Onde                                 |
+| --------------------------------- | -------------------------- | ------------------------------------ |
+| domínio, casos de uso, telas      | Vitest (+ Testing Library) | `src/**/*.test.ts(x)`                |
+| regras das Edge Functions         | Vitest                     | `supabase/functions/*/rules.test.ts` |
+| gateway e provedores de IA        | Vitest                     | `supabase/functions/_shared/ai/**`   |
+| banco (RLS, permissões, gatilhos) | pgTAP                      | `supabase/tests/*.sql`               |
+| fronteiras de arquitetura         | script                     | `scripts/check-architecture.mjs`     |
