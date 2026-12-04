@@ -420,3 +420,6 @@ verify_jwt = true
 
 [functions.ai-settings]
 verify_jwt = true
+
+[functions.ai-transcribe]
+verify_jwt = true

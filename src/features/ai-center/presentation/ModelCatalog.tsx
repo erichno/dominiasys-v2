@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import { plural } from './format'
+import { formatPrice, plural } from './format'
 import { purposesUsing, type AiCenter, type AiModel, type AiProvider } from '../domain/ai-center'
+import { priceFor } from '../domain/pricing'
 import { Card, TextField } from '@/shared/ui'
 
 interface ModelCatalogProps {
@@ -34,6 +35,7 @@ function ProviderModels({
         <ul className="ai-catalog__list">
           {visible.map((model) => {
             const users = purposesUsing(center, model)
+            const price = priceFor(center.prices, model)
             const locked = model.enabled && users.length > 0
             return (
               <li key={model.modelId}>
@@ -49,6 +51,7 @@ function ProviderModels({
                   />
                   {model.label}
                 </label>
+                <span className="ai-price">{price ? formatPrice(price) : 'sem preço'}</span>
                 {users.length > 0 && (
                   <span className="ai-in-use">em uso: {users.map((u) => u.label).join(', ')}</span>
                 )}

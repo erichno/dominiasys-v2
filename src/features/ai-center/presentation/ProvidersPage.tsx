@@ -1,10 +1,18 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AiCenterHeader, MODELS_PATH } from './AiCenterHeader'
+import { DictationButton } from './DictationButton'
 import { plural } from './format'
 import { ProviderCard } from './ProviderCard'
 import { useCenterScreen, type Notice } from './use-center-screen'
 import type { CatalogSync } from '../application/ports'
-import { DEFAULT_PURPOSE, effectiveModel, modelLabel, type AiCenter } from '../domain/ai-center'
+import {
+  canTranscribe,
+  DEFAULT_PURPOSE,
+  effectiveModel,
+  modelLabel,
+  type AiCenter,
+} from '../domain/ai-center'
 import { Alert, Card, Spinner } from '@/shared/ui'
 
 /** Aviso depois de buscar o catálogo: quantos modelos e quais usos voltaram ao padrão. */
@@ -36,6 +44,24 @@ function DefaultModelSummary({ center }: { center: AiCenter }) {
           . Enquanto isso, os recursos de IA ficam desligados.
         </p>
       )}
+    </Card>
+  )
+}
+
+/** Teste de ponta a ponta da transcrição: grava, manda para o provedor e mostra o texto. */
+function TranscriptionTest() {
+  const [text, setText] = useState<string | null>(null)
+  return (
+    <Card className="ai-section" aria-labelledby="ai-transcription-test">
+      <h2 id="ai-transcription-test">Transcrição de áudio</h2>
+      <p className="ds-muted">
+        Disponível para toda a aplicação pelo provedor conectado que transcreve (OpenAI, Groq ou Gemini).
+        Grave alguns segundos para testar.
+      </p>
+      <div className="ai-test">
+        <DictationButton label="Gravar teste" onText={setText} />
+      </div>
+      {text !== null && <blockquote className="ai-transcript">{text || '(sem fala reconhecida)'}</blockquote>}
     </Card>
   )
 }
@@ -105,6 +131,7 @@ export default function ProvidersPage() {
               )
             })}
           </div>
+          {canTranscribe(state.value) && <TranscriptionTest />}
         </>
       )}
     </div>

@@ -6,12 +6,13 @@ const FALLBACK_ERROR = appError('function-request-failed', 'Não foi possível c
 
 /**
  * Chama uma Edge Function do painel e devolve um Result. A mensagem `{ error }` que a função devolve em
- * respostas de erro já vem em português e vai para a tela como está.
+ * respostas de erro já vem em português e vai para a tela como está. `FormData` sobe como multipart
+ * (arquivos, ex.: áudio).
  */
 export async function invokeFunction<T>(
   client: SupabaseClient,
   name: string,
-  body: Record<string, unknown>,
+  body: Record<string, unknown> | FormData,
   unreachable: AppError,
 ): Promise<Result<T>> {
   const { data, error } = await client.functions.invoke(name, { body })

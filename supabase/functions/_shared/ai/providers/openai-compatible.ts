@@ -1,7 +1,16 @@
 // OpenAI, Groq e NVIDIA falam o mesmo protocolo (`/models` e `/chat/completions`).
 import { AiError, type AiProviderId, type ModelInfo } from '../domain.ts'
 import type { HttpTransport, ProviderAdapter } from '../ports.ts'
-import { asArray, asCount, asString, explainFailure, nonEmpty, pick, TRUNCATED } from './http.ts'
+import {
+  asArray,
+  asCount,
+  asString,
+  audioFileName,
+  explainFailure,
+  nonEmpty,
+  pick,
+  TRUNCATED,
+} from './http.ts'
 
 export interface OpenAiCompatibleOptions {
   readonly id: AiProviderId
@@ -10,13 +19,38 @@ export interface OpenAiCompatibleOptions {
   readonly tokenParam: 'max_tokens' | 'max_completion_tokens'
   /** Ids que não são de texto (embeddings, áudio, imagem, moderação…). */
   readonly skip: RegExp
+  /** Modelo do endpoint `/audio/transcriptions`, se o provedor transcreve. */
+  readonly transcribeModel?: string
 }
 
 export function openAiCompatible(http: HttpTransport, options: OpenAiCompatibleOptions): ProviderAdapter {
-  const { id, baseUrl, tokenParam, skip } = options
+  const { id, baseUrl, tokenParam, skip, transcribeModel } = options
   const auth = (apiKey: string) => ({ Authorization: `Bearer ${apiKey}` })
 
+  const transcribe: ProviderAdapter['transcribe'] = transcribeModel
+    ? async (apiKey, request) => {
+        const form = new FormData()
+        form.append(
+          'file',
+          new Blob([request.audio as BlobPart], { type: request.mime }),
+          audioFileName(request.mime),
+        )
+        form.append('model', transcribeModel)
+        form.append('response_format', 'json')
+        if (request.language) form.append('language', request.language)
+        const response = await http(`${baseUrl}/audio/transcriptions`, {
+          method: 'POST',
+          timeoutMs: request.timeoutMs,
+          headers: auth(apiKey),
+          form,
+        })
+        if (!response.ok) throw explainFailure(response.status, response.body, apiKey)
+        return { text: nonEmpty(asString(pick(response.body, 'text'))), model: transcribeModel }
+      }
+    : undefined
+
   return {
+    ...(transcribe ? { transcribe } : {}),
     id,
 
     async listModels(apiKey) {

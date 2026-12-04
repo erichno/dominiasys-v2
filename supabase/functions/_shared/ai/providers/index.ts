@@ -20,12 +20,14 @@ export function createProviderAdapters(
       baseUrl: baseUrl('openai') ?? 'https://api.openai.com/v1',
       tokenParam: 'max_completion_tokens',
       skip: /embed|whisper|tts|dall-e|moderation|image|audio|realtime|transcribe|davinci|babbage|search|sora|computer-use|codex/i,
+      transcribeModel: 'gpt-4o-mini-transcribe',
     }),
     groq: openAiCompatible(http, {
       id: 'groq',
       baseUrl: baseUrl('groq') ?? 'https://api.groq.com/openai/v1',
       tokenParam: 'max_tokens',
       skip: /whisper|guard|tts|playai|embed|orpheus/i,
+      transcribeModel: 'whisper-large-v3-turbo',
     }),
     nvidia: openAiCompatible(http, {
       id: 'nvidia',

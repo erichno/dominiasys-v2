@@ -5,9 +5,15 @@
 //   2. no servidor (Edge Function), peça a resposta pelo uso: createAi(admin).complete({ purpose, actorId }, …)
 //      — supabase/functions/_shared/ai/index.ts;
 //   3. na tela, mostre o recurso só quando houver modelo: useAiAvailable('<feature>.<uso>').
+//
+// Para transcrever fala: <DictationButton purpose="<feature>.<uso>" onText={…} /> ou
+// useAiTranscription('<feature>.<uso>')(audioBlob). O prompt de cada uso é editável na Central.
 import './presentation/ai-center.css'
 
 export { AiCenterProvider } from './presentation/AiCenterProvider'
 export { useAiAvailable, type AiAvailability } from './presentation/use-ai-available'
+export { useAiTranscription } from './presentation/use-ai-transcription'
+export { DictationButton } from './presentation/DictationButton'
+export type { Transcript } from './application/ports'
 export { aiCenterManifest } from './manifest'
 export type { AiCenterServices } from './application/services'

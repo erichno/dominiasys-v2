@@ -1,8 +1,10 @@
 import type {
   AiAvailabilityGateway,
   AiCredentialsGateway,
+  AiTranscriptionGateway,
   CatalogSync,
   ModelTest,
+  Transcript,
 } from '../application/ports'
 import type { ModelRef } from '../domain/ai-center'
 import { invokeFunction } from '@/shared/infrastructure/edge-functions'
@@ -56,5 +58,27 @@ export class SupabaseAiAvailabilityGateway implements AiAvailabilityGateway {
   async isAvailable(purpose: string) {
     const result = fromQuery(await this.client.rpc('ai_available', { p_purpose: purpose }))
     return result.ok ? ok(result.value === true) : result
+  }
+}
+
+const TRANSCRIBE_UNREACHABLE = appError(
+  'ai-transcribe-unreachable',
+  'Não foi possível falar com o serviço de transcrição. Verifique se a função "ai-transcribe" está publicada.',
+)
+
+/** Fala → texto pela Edge Function `ai-transcribe` (qualquer pessoa ativa do painel). */
+export class SupabaseAiTranscriptionGateway implements AiTranscriptionGateway {
+  private readonly client: SupabaseClient
+
+  constructor(client: SupabaseClient) {
+    this.client = client
+  }
+
+  transcribe(purpose: string, audio: Blob, language: string) {
+    const form = new FormData()
+    form.append('purpose', purpose)
+    form.append('language', language)
+    form.append('audio', audio, 'audio')
+    return invokeFunction<Transcript>(this.client, 'ai-transcribe', form, TRANSCRIBE_UNREACHABLE)
   }
 }

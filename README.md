@@ -64,28 +64,36 @@ Decisões em [docs/arquitetura.md](docs/arquitetura.md#comercial-clientes-propos
 
 ## Central de IA
 
-Menu **Administração → IA** (permissão `ia`, exclusiva do superadmin), em duas áreas:
+Menu **Administração → Central de IA** (permissão `ia`, exclusiva do superadmin), em cinco abas:
 
-- **Provedores e chaves**: cole a chave de API da Anthropic, OpenAI, Google Gemini, Groq ou NVIDIA. A chave é validada no provedor, guardada **cifrada no Supabase Vault** (o navegador só vê os 4 últimos caracteres) e os modelos de texto que ela libera viram o catálogo. Dá para atualizar o catálogo, trocar a chave e desconectar.
-- **Modelos**: escolha o **modelo padrão** e, se quiser, um modelo próprio para cada **uso** da IA no sistema; habilite/desabilite modelos do catálogo; teste o modelo que responde por cada uso; veja chamadas e tokens dos últimos 30 dias.
+- **Provedores e chaves**: cole a chave de API da Anthropic, OpenAI, Google Gemini, Groq ou NVIDIA. A chave é validada no provedor, guardada **cifrada no Supabase Vault** (o navegador só vê os 4 últimos caracteres) e os modelos de texto que ela libera viram o catálogo. Dá para atualizar o catálogo, trocar a chave, desconectar e testar a transcrição de áudio.
+- **Modelos**: escolha o **modelo padrão** e, se quiser, um modelo próprio para cada **uso** da IA no sistema; habilite/desabilite modelos do catálogo (com o preço de cada um); teste o modelo que responde por cada uso.
+- **Prompts**: o prompt de sistema de cada uso, editável, com histórico (“usar este texto”) e “voltar ao padrão”. Vale na próxima chamada.
+- **Consumo**: gasto **estimado** de hoje, da semana, do mês e do mês passado (em US$ e R$), projeção do mês, quebra por uso e por modelo, extrato das chamadas e o **orçamento mensal** — só avisa (a partir de 80%) ou também **bloqueia** as chamadas ao atingir o limite.
+- **Preços**: tabela em US$ por 1 milhão de tokens, por prefixo do código do modelo. Os provedores não informam preço pela API: a tabela vem semeada (valores do projeto de referência, conferidos em 05/11/2026) e deve ser revisada na página de cada provedor. O custo mostrado é estimativa; a cobrança oficial é a fatura do provedor.
 
-O resto da aplicação nunca escolhe provedor nem modelo — pede pelo **uso**:
+O resto da aplicação nunca escolhe provedor, modelo ou prompt — pede pelo **uso**:
 
 ```sql
--- 1. migration da funcionalidade
-select public.register_ai_purpose('propostas.resumo', 'Resumo de propostas', 'Resume a proposta para o e-mail');
+-- 1. migration da funcionalidade (o prompt padrão é opcional e editável depois na Central)
+select public.register_ai_purpose('propostas.resumo', 'Resumo de propostas', 'Resume a proposta para o e-mail',
+  100, 'Resuma a proposta em até 5 linhas, em português, para um e-mail ao cliente.');
 ```
 
 ```ts
 // 2. Edge Function (servidor): supabase/functions/_shared/ai
 const ai = createAi(auth.admin)
-const { text } = await ai.complete({ purpose: 'propostas.resumo', actorId: auth.userId }, { system, user })
+const { text } = await ai.complete({ purpose: 'propostas.resumo', actorId: auth.userId }, { user })
 
-// 3. Tela: mostra o recurso só se houver modelo para o uso
-const ia = useAiAvailable('propostas.resumo') // de '@/features/ai-center'
+// 3. Tela: mostra o recurso só se houver modelo para o uso (de '@/features/ai-center')
+const ia = useAiAvailable('propostas.resumo')
+
+// 4. Fala → texto, de qualquer tela (Edge Function `ai-transcribe`)
+<DictationButton purpose="reunioes.ata" onText={(t) => setNotas((n) => `${n} ${t}`)} />
+const transcribe = useAiTranscription('reunioes.ata') // transcribe(audioBlob)
 ```
 
-Uso sem modelo próprio cai no padrão; trocar o modelo na Central vale na hora, sem mudar código. Toda chamada fica em `ai_usage_log`; toda mudança de configuração, em `ai_audit_log`. Detalhes em [docs/arquitetura.md](docs/arquitetura.md#central-de-ia-feature-ai-center).
+Uso sem modelo próprio cai no padrão; trocar modelo, prompt ou preço na Central vale na hora, sem mudar código. Toda chamada fica em `ai_usage_log` (com tokens e custo estimado); toda mudança de configuração, em `ai_audit_log`; toda mudança de prompt, em `ai_prompt_history`. Detalhes em [docs/arquitetura.md](docs/arquitetura.md#central-de-ia-feature-ai-center).
 
 ## Supabase (produção)
 
@@ -94,7 +102,7 @@ Uso sem modelo próprio cai no padrão; trocar o modelo na Central vale na hora,
 3. **Authentication → Providers**: mantenha **Email habilitado** e desative **Allow new users to sign up**. ⚠️ Não desative o provedor de e-mail: isso impede o login de todos. (No `config.toml` local, `[auth.email] enable_signup` é o liga/desliga do _provedor_; o cadastro público é `[auth] enable_signup`.)
 4. **Authentication → URL Configuration**: cadastre a URL de produção (e `http://localhost:5173`) em Site URL / Redirect URLs — o convite e a recuperação de senha voltam para `/definir-senha`.
 5. Política de senha: mínimo de 10 caracteres (alinhado a `PASSWORD_MIN_LENGTH` no front e às regras da função).
-6. `supabase secrets set ALLOWED_ORIGINS=https://<dominio-de-producao>` e `supabase functions deploy users ai-settings`.
+6. `supabase secrets set ALLOWED_ORIGINS=https://<dominio-de-producao>` e `supabase functions deploy users ai-settings ai-transcribe`.
 7. SMTP próprio (o e-mail padrão do Supabase é limitado e só serve para testes).
 8. Crie o primeiro superadmin (acima) e **ative 2FA** quando a feature existir (ver "Próximos passos").
 
