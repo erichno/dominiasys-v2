@@ -33,8 +33,11 @@ export interface TokenUsage {
 }
 
 export interface CompletionRequest {
-  /** Instruções fixas (papel, regras, formato da resposta). */
-  readonly system: string
+  /**
+   * Instruções fixas (papel, regras, formato). Opcional: o prompt do USO, editável na Central de IA
+   * (registrado com register_ai_purpose), vence este. Este só vale se o uso não tiver nenhum.
+   */
+  readonly system?: string
   /** O pedido. */
   readonly user: string
   /** Teto de tokens da resposta. */
@@ -43,11 +46,34 @@ export interface CompletionRequest {
   readonly timeoutMs?: number
 }
 
+/** O pedido como chega ao provedor: o prompt de sistema já decidido. */
+export interface ProviderRequest extends CompletionRequest {
+  readonly system: string
+}
+
 export interface CompletionResult {
   readonly text: string
   readonly model: ModelRef
   readonly usage: TokenUsage | null
 }
+
+/** Áudio para transcrever (fala → texto). */
+export interface TranscriptionRequest {
+  readonly audio: Uint8Array
+  /** Ex.: audio/webm, audio/mpeg, audio/wav. */
+  readonly mime: string
+  /** Idioma falado (ISO 639-1). Padrão: pt. */
+  readonly language?: string
+  readonly timeoutMs?: number
+}
+
+export interface TranscriptionResult {
+  readonly text: string
+  readonly model: ModelRef
+}
+
+/** Teto de áudio por chamada (limite da API de transcrição da OpenAI). */
+export const MAX_AUDIO_BYTES = 25 * 1024 * 1024
 
 /** Quem pede e para quê: o uso escolhe o modelo; o ator vai para o registro de uso. */
 export interface AiCallContext {

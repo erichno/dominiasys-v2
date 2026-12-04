@@ -1,5 +1,7 @@
 // Central de IA — modelo de domínio (puro). A regra que decide o modelo de cada uso mora no banco
 // (public.ai_model_for); `effectiveModel` só a espelha para mostrar na tela.
+import type { AiPrice } from './pricing'
+import type { AiPromptOverride } from './prompts'
 
 /** Uso padrão: atende todo recurso de IA que não tenha modelo próprio. */
 export const DEFAULT_PURPOSE = 'padrao'
@@ -29,6 +31,8 @@ export interface AiPurpose {
   readonly key: string
   readonly label: string
   readonly hint: string
+  /** Prompt que a funcionalidade registrou (vale quando ninguém editou o do uso). */
+  readonly defaultPrompt: string | null
 }
 
 export interface AiAssignment {
@@ -52,7 +56,19 @@ export interface AiCenter {
   readonly purposes: readonly AiPurpose[]
   readonly assignments: readonly AiAssignment[]
   readonly usage: readonly PurposeUsage[]
+  /** Prompts editados na Central (os demais usos seguem o prompt padrão). */
+  readonly prompts: readonly AiPromptOverride[]
+  readonly prices: readonly AiPrice[]
 }
+
+/** Provedores que transcrevem áudio, na ordem em que o servidor os procura. */
+export const TRANSCRIBING_PROVIDERS: readonly string[] = ['openai', 'groq', 'gemini']
+
+export const transcribes = (providerId: string) => TRANSCRIBING_PROVIDERS.includes(providerId)
+
+/** Há provedor conectado que transcreve? */
+export const canTranscribe = (center: AiCenter) =>
+  center.providers.some((p) => p.connected && transcribes(p.id))
 
 export const sameModel = (a: ModelRef, b: ModelRef) => a.provider === b.provider && a.modelId === b.modelId
 

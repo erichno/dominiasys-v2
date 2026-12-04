@@ -1,5 +1,5 @@
-import { useState } from 'react'
 import { useAiCenter } from './ai-center-context'
+import { useNotice } from './use-notice'
 import { useLoad } from '@/shared/kernel/use-load'
 import type { Result } from '@/shared/kernel/result'
 
@@ -13,24 +13,19 @@ export interface Notice {
  * resultado. `run` executa uma ação, mostra o resultado e recarrega o retrato.
  */
 export function useCenterScreen() {
-  const { center } = useAiCenter()
-  const { state, reload } = useLoad(() => center.load(), [center])
-  const [busy, setBusy] = useState<string | null>(null)
-  const [notice, setNotice] = useState<Notice | null>(null)
+  const services = useAiCenter()
+  const { state, reload } = useLoad(() => services.center.load(), [services.center])
+  const { busy, notice, run: runAction } = useNotice()
 
   async function run<T>(
     id: string,
     action: () => Promise<Result<T>>,
     onSuccess: (value: T) => Notice | null,
   ) {
-    setBusy(id)
-    setNotice(null)
-    const result = await action()
-    setBusy(null)
-    setNotice(result.ok ? onSuccess(result.value) : { tone: 'danger', text: result.error.message })
-    if (result.ok) reload()
-    return result.ok
+    const done = await runAction(id, action, onSuccess)
+    if (done) reload()
+    return done
   }
 
-  return { center, state, busy, notice, run }
+  return { center: services.center, services, state, busy, notice, run }
 }

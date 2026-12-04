@@ -1,14 +1,13 @@
 // IA PARA TODA A APLICAÇÃO — o único ponto que as Edge Functions usam.
 //
 //   const ai = createAi(auth.admin)
-//   const { text } = await ai.complete(
-//     { purpose: 'propostas.resumo', actorId: auth.userId },
-//     { system: 'Você resume propostas comerciais…', user: textoDaProposta },
-//   )
+//   const { text } = await ai.complete({ purpose: 'propostas.resumo', actorId: auth.userId }, { user: textoDaProposta })
+//   const { text: fala } = await ai.transcribe({ purpose: 'reunioes.ata', actorId }, { audio, mime: 'audio/webm' })
 //
-// Quem chama escolhe só o USO (registrado com public.register_ai_purpose numa migration). Provedor,
-// modelo e chave vêm da Central de IA; trocar de modelo não muda nenhuma linha de quem usa.
-// Erros chegam como AiError, com mensagem pronta para a tela e o status HTTP sugerido.
+// Quem chama escolhe só o USO (registrado com public.register_ai_purpose numa migration, com o prompt
+// padrão). Provedor, modelo, chave, prompt (editável) e preço vêm da Central de IA; trocar qualquer um
+// deles não muda nenhuma linha de quem usa. Cada chamada fica registrada com tokens e custo estimado, e
+// o orçamento mensal pode bloquear chamadas. Erros chegam como AiError, com mensagem pronta para a tela.
 //
 // Arquitetura (hexagonal): domain.ts (regras puras) · ports.ts (portas) · gateway.ts (caso de uso) ·
 // providers/ (adaptadores HTTP dos provedores) · supabase-store.ts (adaptador do banco) · este arquivo
@@ -29,6 +28,7 @@ export {
   normalizeModels,
   parseApiKey,
 } from './domain.ts'
+export { budgetRefusal, estimateCost } from './billing.ts'
 export type {
   AiCallContext,
   AiProviderId,
@@ -36,6 +36,8 @@ export type {
   CompletionResult,
   ModelInfo,
   ModelRef,
+  TranscriptionRequest,
+  TranscriptionResult,
 } from './domain.ts'
 export type { AiGateway } from './gateway.ts'
 

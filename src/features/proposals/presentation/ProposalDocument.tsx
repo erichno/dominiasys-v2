@@ -44,16 +44,16 @@ export function ProposalDocument({ proposal, clientName }: { proposal: Proposal;
               <tbody>
                 {group.items.map((item, index) => (
                   <tr key={index}>
-                    <td>
+                    <td data-label="Item">
                       {item.title}
                       {item.description && (
                         <div className="ds-paper-muted pr-doc__text">{item.description}</div>
                       )}
                     </td>
-                    <td>{BILLING_LABELS[item.billing]}</td>
-                    <td>{String(item.quantity).replace('.', ',')}</td>
-                    <td>{formatCents(item.unitCents)}</td>
-                    <td>{formatCents(itemTotalCents(item))}</td>
+                    <td data-label="Cobrança">{BILLING_LABELS[item.billing]}</td>
+                    <td data-label="Qtd.">{String(item.quantity).replace('.', ',')}</td>
+                    <td data-label="Unitário">{formatCents(item.unitCents)}</td>
+                    <td data-label="Total">{formatCents(itemTotalCents(item))}</td>
                   </tr>
                 ))}
               </tbody>

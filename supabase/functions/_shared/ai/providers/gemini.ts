@@ -1,11 +1,19 @@
 // Google Gemini: `/v1beta/models` paginado e `:generateContent`.
 import { AiError, type ModelInfo } from '../domain.ts'
 import type { HttpTransport, ProviderAdapter } from '../ports.ts'
-import { asArray, asCount, asString, explainFailure, nonEmpty, pick, TRUNCATED } from './http.ts'
+import { asArray, asCount, asString, explainFailure, nonEmpty, pick, toBase64, TRUNCATED } from './http.ts'
 
 const MAX_PAGES = 5
 /** Modelos que não respondem texto (embeddings, imagem, vídeo, áudio…). */
 const NOT_TEXT = /embed|aqa|imagen|veo|tts|image|audio|robotics|live/i
+/** Ouve o áudio quando o modelo do uso não serve (os "lite"/"nano" não transcrevem bem). */
+const LISTENING_MODEL = 'gemini-2.5-flash'
+
+const textOf = (body: unknown) =>
+  asArray(pick(body, 'candidates', 0, 'content', 'parts'))
+    .filter((part) => pick(part, 'thought') !== true)
+    .map((part) => asString(pick(part, 'text')))
+    .join('')
 
 export function gemini(
   http: HttpTransport,
@@ -54,10 +62,7 @@ export function gemini(
       }
       const candidate = pick(response.body, 'candidates', 0)
       if (pick(candidate, 'finishReason') === 'MAX_TOKENS') throw new AiError(TRUNCATED, 422)
-      const text = asArray(pick(candidate, 'content', 'parts'))
-        .filter((part) => pick(part, 'thought') !== true)
-        .map((part) => asString(pick(part, 'text')))
-        .join('')
+      const text = textOf(response.body)
       // Tokens de raciocínio são cobrados como saída.
       const input = asCount(pick(response.body, 'usageMetadata', 'promptTokenCount'))
       const output = asCount(pick(response.body, 'usageMetadata', 'candidatesTokenCount'))
@@ -67,6 +72,31 @@ export function gemini(
         usage:
           input === null && output === null ? null : { input: input ?? 0, output: (output ?? 0) + thoughts },
       }
+    },
+
+    // Gemini ouve o áudio direto no generateContent.
+    async transcribe(apiKey, request, preferredModel) {
+      const model = preferredModel && !/lite|nano/i.test(preferredModel) ? preferredModel : LISTENING_MODEL
+      const response = await http(`${baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        timeoutMs: request.timeoutMs,
+        headers: headers(apiKey),
+        body: {
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: `Transcreva este áudio (idioma: ${request.language ?? 'pt'}) palavra por palavra, sem resumir nem comentar. Devolva só o texto falado.`,
+                },
+                { inline_data: { mime_type: request.mime, data: toBase64(request.audio) } },
+              ],
+            },
+          ],
+        },
+      })
+      if (!response.ok) throw explainFailure(response.status, response.body, apiKey)
+      return { text: nonEmpty(textOf(response.body)), model }
     },
   }
 }

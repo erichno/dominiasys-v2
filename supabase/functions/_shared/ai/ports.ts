@@ -1,6 +1,15 @@
 // Portas do gateway de IA. O caso de uso (gateway.ts) só conhece estas interfaces; os adaptadores
 // concretos são os provedores HTTP (./providers) e o banco (./supabase-store.ts).
-import type { AiProviderId, CompletionRequest, ModelInfo, ModelRef, TokenUsage } from './domain.ts'
+import type { BudgetStatus, CostEstimate, PriceInfo } from './billing.ts'
+import type {
+  AiProviderId,
+  ModelInfo,
+  ModelRef,
+  ProviderRequest,
+  TokenUsage,
+  TranscriptionRequest,
+} from './domain.ts'
+import type { PromptSet } from './prompts.ts'
 
 /** Resposta de um provedor, já em texto. */
 export interface ProviderCompletion {
@@ -13,7 +22,16 @@ export interface ProviderAdapter {
   readonly id: AiProviderId
   /** Modelos de TEXTO que a chave libera. Chave recusada = AiError. */
   listModels(apiKey: string): Promise<ModelInfo[]>
-  complete(apiKey: string, model: string, request: CompletionRequest): Promise<ProviderCompletion>
+  complete(apiKey: string, model: string, request: ProviderRequest): Promise<ProviderCompletion>
+  /**
+   * Fala → texto (só quem tem modelo de áudio). `preferredModel` é o modelo de texto escolhido para o
+   * uso, que alguns provedores (Gemini) usam para ouvir; os demais têm modelo de transcrição próprio.
+   */
+  transcribe?(
+    apiKey: string,
+    request: TranscriptionRequest,
+    preferredModel?: string,
+  ): Promise<{ text: string; model: string }>
 }
 
 export type ProviderAdapters = Readonly<Record<AiProviderId, ProviderAdapter>>
@@ -24,14 +42,22 @@ export interface AiConfigStore {
   modelFor(purpose: string): Promise<ModelRef | null>
   /** Chave do provedor; null = não conectado. */
   apiKey(provider: AiProviderId): Promise<string | null>
+  /** Prompt de sistema do uso e o do padrão. */
+  promptFor(purpose: string): Promise<PromptSet>
+  /** Preço que vale para o modelo; null = sem preço cadastrado. */
+  priceFor(model: ModelRef): Promise<PriceInfo | null>
+  /** Orçamento do mês e quanto já foi gasto. */
+  budget(): Promise<BudgetStatus>
 }
 
 export interface UsageEntry {
   readonly purpose: string
+  readonly kind: 'texto' | 'transcricao'
   readonly model: ModelRef
   readonly ok: boolean
   readonly durationMs: number
   readonly usage: TokenUsage | null
+  readonly cost: CostEstimate | null
   readonly actorId: string | null
   readonly error: string | null
 }
@@ -52,7 +78,10 @@ export interface HttpResponse {
 export interface HttpRequest {
   readonly method?: 'GET' | 'POST'
   readonly headers?: Record<string, string>
+  /** Corpo JSON. */
   readonly body?: unknown
+  /** Corpo multipart (upload de áudio). Exclusivo com `body`. */
+  readonly form?: FormData
   readonly timeoutMs?: number
 }
 

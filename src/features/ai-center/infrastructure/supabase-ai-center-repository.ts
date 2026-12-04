@@ -1,15 +1,21 @@
 import {
   ASSIGNMENT_COLUMNS,
   MODEL_COLUMNS,
+  PRICE_COLUMNS,
+  PROMPT_COLUMNS,
   PROVIDER_COLUMNS,
   PURPOSE_COLUMNS,
   toAssignment,
   toModel,
+  toPrice,
+  toPromptOverride,
   toProvider,
   toPurpose,
   toUsage,
   type AssignmentRow,
   type ModelRow,
+  type PriceRow,
+  type PromptRow,
   type ProviderRow,
   type PurposeRow,
   type UsageRow,
@@ -30,7 +36,7 @@ export class SupabaseAiCenterRepository implements AiCenterRepository {
 
   async load(): Promise<Result<AiCenter>> {
     const db = this.client
-    const [providers, models, purposes, assignments, usage] = await Promise.all([
+    const [providers, models, purposes, assignments, usage, prompts, prices] = await Promise.all([
       db.from('ai_providers').select(PROVIDER_COLUMNS).order('position').returns<ProviderRow[]>(),
       readAll<ModelRow>((from, to) =>
         db.from('ai_models').select(MODEL_COLUMNS).order('provider').order('model_id').range(from, to),
@@ -38,6 +44,13 @@ export class SupabaseAiCenterRepository implements AiCenterRepository {
       db.from('ai_purposes').select(PURPOSE_COLUMNS).order('position').order('key').returns<PurposeRow[]>(),
       db.from('ai_model_assignments').select(ASSIGNMENT_COLUMNS).returns<AssignmentRow[]>(),
       db.rpc('ai_usage_summary'),
+      db.from('ai_prompts').select(PROMPT_COLUMNS).returns<PromptRow[]>(),
+      db
+        .from('ai_prices')
+        .select(PRICE_COLUMNS)
+        .order('provider')
+        .order('model_prefix')
+        .returns<PriceRow[]>(),
     ])
     const p = fromQuery(providers)
     if (!p.ok) return p
@@ -48,12 +61,18 @@ export class SupabaseAiCenterRepository implements AiCenterRepository {
     if (!a.ok) return a
     const u = fromQuery(usage)
     if (!u.ok) return u
+    const pr = fromQuery(prompts)
+    if (!pr.ok) return pr
+    const pc = fromQuery(prices)
+    if (!pc.ok) return pc
     return ok({
       providers: (p.value ?? []).map(toProvider),
       models: models.value.map(toModel),
       purposes: (pu.value ?? []).map(toPurpose),
       assignments: (a.value ?? []).map(toAssignment),
       usage: ((u.value ?? []) as UsageRow[]).map(toUsage),
+      prompts: (pr.value ?? []).map(toPromptOverride),
+      prices: (pc.value ?? []).map(toPrice),
     })
   }
 

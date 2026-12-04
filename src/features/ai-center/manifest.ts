@@ -5,14 +5,15 @@ import { defineFeature } from '@/shared/kernel/feature-manifest'
 export const aiCenterManifest = defineFeature({
   key: 'ia',
   label: 'Central de IA',
-  description: 'Chaves dos provedores e modelos de IA usados no sistema',
+  description: 'Chaves dos provedores, modelos, prompts, consumo e preços da IA usada no sistema',
   navGroup: 'Administração',
-  nav: [
-    { to: '/painel/ia/provedores', label: 'IA: provedores e chaves' },
-    { to: '/painel/ia/modelos', label: 'IA: modelos' },
-  ],
+  // Uma entrada no menu; as áreas ficam nas abas da própria Central.
+  nav: [{ to: '/painel/ia/provedores', label: 'Central de IA' }],
   routes: [
     { path: 'ia/provedores', component: lazy(() => import('./presentation/ProvidersPage')) },
     { path: 'ia/modelos', component: lazy(() => import('./presentation/ModelsPage')) },
+    { path: 'ia/prompts', component: lazy(() => import('./presentation/PromptsPage')) },
+    { path: 'ia/consumo', component: lazy(() => import('./presentation/ConsumptionPage')) },
+    { path: 'ia/precos', component: lazy(() => import('./presentation/PricesPage')) },
   ],
 })

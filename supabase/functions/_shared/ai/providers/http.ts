@@ -29,7 +29,7 @@ export function createFetchTransport(fetchImpl: typeof fetch = fetch): HttpTrans
           request.body === undefined
             ? request.headers
             : { 'Content-Type': 'application/json', ...request.headers },
-        body: request.body === undefined ? undefined : JSON.stringify(request.body),
+        body: request.form ?? (request.body === undefined ? undefined : JSON.stringify(request.body)),
         signal: controller.signal,
       })
       const text = await response.text()
@@ -95,3 +95,16 @@ export function nonEmpty(text: string): string {
 
 export const TRUNCATED =
   'O modelo atingiu o limite de resposta. Peça algo mais curto ou escolha outro modelo.'
+
+/** Base64 de bytes (Gemini recebe o áudio embutido no JSON). Em blocos, para não estourar a pilha. */
+export function toBase64(bytes: Uint8Array): string {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  }
+  return btoa(binary)
+}
+
+/** Extensão de arquivo a partir do tipo (as APIs de transcrição olham o nome do arquivo). */
+export const audioFileName = (mime: string) =>
+  `audio.${(mime.split('/')[1] ?? 'wav').replace(/;.*/, '').replace('mpeg', 'mp3') || 'wav'}`

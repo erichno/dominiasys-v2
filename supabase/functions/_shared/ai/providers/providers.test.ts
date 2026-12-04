@@ -152,6 +152,49 @@ describe('Gemini', () => {
   })
 })
 
+describe('transcrição', () => {
+  const AUDIO = { audio: new Uint8Array([104, 105]), mime: 'audio/mpeg', language: 'pt', timeoutMs: 1000 }
+
+  it('OpenAI e Groq: upload multipart para /audio/transcriptions com o modelo de áudio', async () => {
+    const { http, calls } = transport({ '/audio/transcriptions': ok({ text: ' bom dia ' }) })
+    const adapters = createProviderAdapters(http)
+    expect(await adapters.openai.transcribe!('sk-1', AUDIO)).toEqual({
+      text: 'bom dia',
+      model: 'gpt-4o-mini-transcribe',
+    })
+    expect(await adapters.groq.transcribe!('gk', AUDIO)).toMatchObject({ model: 'whisper-large-v3-turbo' })
+    const form = calls[0]!.request.form!
+    expect(form.get('model')).toBe('gpt-4o-mini-transcribe')
+    expect(form.get('language')).toBe('pt')
+    expect((form.get('file') as File).name).toBe('audio.mp3')
+    expect(calls[0]?.request.body).toBeUndefined()
+    expect(calls[1]?.url).toBe('https://api.groq.com/openai/v1/audio/transcriptions')
+  })
+
+  it('Gemini ouve o áudio em base64 com o modelo do uso (ou um que ouve bem)', async () => {
+    const { http, calls } = transport({
+      ':generateContent': ok({ candidates: [{ content: { parts: [{ text: 'oi' }] } }] }),
+    })
+    const gemini = createProviderAdapters(http).gemini
+    expect(await gemini.transcribe!('g', AUDIO, 'gemini-3-flash')).toEqual({
+      text: 'oi',
+      model: 'gemini-3-flash',
+    })
+    expect(await gemini.transcribe!('g', AUDIO, 'gemini-3.1-flash-lite')).toMatchObject({
+      model: 'gemini-2.5-flash',
+    })
+    expect(calls[0]?.request.body).toMatchObject({
+      contents: [{ parts: [{}, { inline_data: { mime_type: 'audio/mpeg', data: 'aGk=' } }] }],
+    })
+  })
+
+  it('Anthropic e NVIDIA não transcrevem', () => {
+    const adapters = createProviderAdapters(transport({}).http)
+    expect(adapters.anthropic.transcribe).toBeUndefined()
+    expect(adapters.nvidia.transcribe).toBeUndefined()
+  })
+})
+
 describe('erros dos provedores', () => {
   it('traduz o status para uma mensagem de tela, sem a chave', () => {
     expect(explainFailure(401, {}, 'sk-1').message).toMatch(/recusou a chave/)

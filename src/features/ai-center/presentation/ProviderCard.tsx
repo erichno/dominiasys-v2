@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { formatDateTime, plural } from './format'
 import { PROVIDER_KEY_PAGES } from './provider-help'
-import type { AiProvider } from '../domain/ai-center'
+import { transcribes, type AiProvider } from '../domain/ai-center'
 import { Badge, Button, Card, TextField } from '@/shared/ui'
 
 interface ProviderCardProps {
@@ -40,7 +40,10 @@ export function ProviderCard({
     <Card className="ai-provider" aria-labelledby={`ai-provider-${provider.id}`}>
       <div className="ai-provider__head">
         <h2 id={`ai-provider-${provider.id}`}>{provider.label}</h2>
-        {provider.connected ? <Badge tone="success">Conectado</Badge> : <Badge>Sem chave</Badge>}
+        <span className="ai-badges">
+          {transcribes(provider.id) && <Badge tone="brand">Transcreve áudio</Badge>}
+          {provider.connected ? <Badge tone="success">Conectado</Badge> : <Badge>Sem chave</Badge>}
+        </span>
       </div>
 
       {provider.connected && (
