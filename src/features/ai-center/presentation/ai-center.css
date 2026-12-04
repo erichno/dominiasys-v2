@@ -1,0 +1,269 @@
+/* Central de IA: layout vem de .ds-* (design system); aqui só o que é específico. */
+.ai-tabs {
+  /* Celular: uma linha só, rolando de lado (cinco abas não cabem em 360px). */
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--border);
+}
+.ai-tabs::-webkit-scrollbar {
+  display: none;
+}
+.ai-tabs__link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 0.5rem 0.9rem;
+  scroll-snap-align: start;
+  white-space: nowrap;
+  margin-bottom: -1px;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+.ai-tabs__link:hover {
+  color: var(--text-strong);
+}
+.ai-tabs__link.active {
+  color: var(--color-celeste);
+  border-bottom-color: var(--color-celeste);
+}
+.ai-tabs__link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-sm);
+}
+
+.ai-summary {
+  display: grid;
+  gap: 0.25rem;
+}
+.ai-summary p {
+  margin: 0;
+}
+.ai-summary__eyebrow {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ai-summary__model {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.ai-providers,
+.ai-catalogs {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  align-items: start;
+}
+.ai-provider,
+.ai-catalog,
+.ai-provider__form,
+.ai-section {
+  display: grid;
+  gap: 0.75rem;
+}
+.ai-provider__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.ai-provider__head h2,
+.ai-provider__head h3,
+.ai-section h2 {
+  margin: 0;
+}
+
+.ai-facts {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+.ai-facts div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+.ai-facts dt {
+  color: var(--text-muted);
+}
+.ai-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-key {
+  display: inline-block;
+  margin-top: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.ai-purposes td {
+  vertical-align: top;
+}
+.ai-purposes .ds-field__label {
+  /* O rótulo existe para leitores de tela; a coluna já diz o que é. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ai-purposes__select {
+  min-width: min(14rem, 100%);
+}
+.ai-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ai-test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ai-test__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.ai-test__ok {
+  color: var(--color-success);
+}
+.ai-test__fail {
+  color: var(--color-danger);
+}
+
+.ai-catalog__list {
+  display: grid;
+  gap: 0.4rem;
+  max-height: 22rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.ai-catalog__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.ai-in-use {
+  color: var(--color-celeste);
+  font-size: 0.8rem;
+}
+.ai-note {
+  color: var(--text-muted);
+}
+
+.ai-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.ai-price {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.ai-dictation {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ai-transcript {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--color-celeste);
+  background: var(--surface-700);
+  white-space: pre-wrap;
+}
+
+/* Prompts */
+.ai-prompt {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 64em) {
+  .ai-prompt {
+    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  }
+}
+.ai-prompt .ds-textarea {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.ai-history {
+  display: grid;
+  gap: 0.75rem;
+  max-height: 32rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.ai-history__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.ai-history__text {
+  display: -webkit-box;
+  margin: 0.25rem 0 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  white-space: pre-wrap;
+  font-size: 0.85rem;
+}
+
+/* Consumo */
+.ai-stats {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+}
+.ai-stat p {
+  margin: 0;
+}
+.ai-stat__value {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ai-meter {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.ai-meter meter {
+  flex: 1;
+  height: 0.75rem;
+}
+.ai-prices code {
+  font-size: 0.85rem;
+}

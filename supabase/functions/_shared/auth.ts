@@ -20,17 +20,35 @@ export async function requirePerm(
   feature: string,
   level: 1 | 2 = 2,
 ): Promise<AuthedCall | null> {
-  const asUser = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), {
-    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
-    auth: { persistSession: false },
-  })
+  const asUser = userClient(req)
   const { data: me } = await asUser.auth.getUser()
   if (!me.user) return null
   if (!(await hasPerm(asUser, feature, level))) return null
-  const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
+  return { userId: me.user.id, email: me.user.email ?? null, asUser, admin: adminClient() }
+}
+
+/** Qualquer pessoa logada com perfil ativo (recursos oferecidos a todo o painel, como a transcrição). */
+export async function requireActiveUser(req: Request): Promise<AuthedCall | null> {
+  const asUser = userClient(req)
+  const { data: me } = await asUser.auth.getUser()
+  if (!me.user) return null
+  const admin = adminClient()
+  const { data: profile } = await admin.from('profiles').select('active').eq('id', me.user.id).maybeSingle()
+  if (profile?.active !== true) return null
+  return { userId: me.user.id, email: me.user.email ?? null, asUser, admin }
+}
+
+function userClient(req: Request): SupabaseClient {
+  return createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), {
+    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
     auth: { persistSession: false },
   })
-  return { userId: me.user.id, email: me.user.email ?? null, asUser, admin }
+}
+
+function adminClient(): SupabaseClient {
+  return createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
+    auth: { persistSession: false },
+  })
 }
 
 export async function hasPerm(asUser: SupabaseClient, feature: string, level: 1 | 2): Promise<boolean> {

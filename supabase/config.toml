@@ -417,3 +417,9 @@ enabled = true
 # Edge Functions: a chamada precisa de um JWT válido; a função ainda confere a permissão no banco (has_perm).
 [functions.users]
 verify_jwt = true
+
+[functions.ai-settings]
+verify_jwt = true
+
+[functions.ai-transcribe]
+verify_jwt = true

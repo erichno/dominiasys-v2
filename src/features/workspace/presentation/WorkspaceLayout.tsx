@@ -1,5 +1,5 @@
-import { Suspense, useMemo } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { displayName, PANEL_HOME, ROLE_LABELS, useAccess, useAuth } from '@/features/access-control'
 import type { FeatureManifest } from '@/shared/kernel/feature-manifest'
 import { Badge, BrandLogo, Button, Spinner } from '@/shared/ui'
@@ -14,6 +14,46 @@ function visibleNavGroups(manifests: readonly FeatureManifest[], can: (feature: 
   return [...groups.entries()]
 }
 
+/**
+ * Menu do celular: abre como gaveta sobre a página; fecha ao navegar, com Esc ou tocando fora. Enquanto
+ * aberto, a página não rola e o foco vai para a gaveta (e volta ao botão quando ela fecha).
+ */
+function useMobileMenu() {
+  const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
+  const toggle = useRef<HTMLButtonElement>(null)
+  const drawer = useRef<HTMLElement>(null)
+  const wasOpen = useRef(false)
+
+  // Navegou: a gaveta fecha (ajuste de estado durante a renderização, sem efeito extra).
+  const [lastPath, setLastPath] = useState(pathname)
+  if (pathname !== lastPath) {
+    setLastPath(pathname)
+    setOpen(false)
+  }
+
+  useEffect(() => {
+    if (open) {
+      drawer.current?.focus()
+      const previous = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+      const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false)
+      document.addEventListener('keydown', onKey)
+      wasOpen.current = true
+      return () => {
+        document.body.style.overflow = previous
+        document.removeEventListener('keydown', onKey)
+      }
+    }
+    if (wasOpen.current) {
+      wasOpen.current = false
+      toggle.current?.focus()
+    }
+  }, [open])
+
+  return { open, setOpen, toggle, drawer }
+}
+
 export function WorkspaceLayout({ manifests }: { manifests: readonly FeatureManifest[] }) {
   const { profile, policy } = useAccess()
   const { signOut } = useAuth()
@@ -21,13 +61,44 @@ export function WorkspaceLayout({ manifests }: { manifests: readonly FeatureMani
     () => visibleNavGroups(manifests, (feature) => policy.can(feature)),
     [manifests, policy],
   )
+  const menu = useMobileMenu()
 
   return (
-    <div className="workspace">
-      <aside className="workspace__sidebar">
+    <div className="workspace" data-menu-open={menu.open || undefined}>
+      <header className="workspace__topbar ds-no-print">
         <NavLink to={PANEL_HOME} end className="workspace__brand" aria-label="Início do painel">
-          <BrandLogo size={36} />
+          <BrandLogo size={32} />
         </NavLink>
+        <button
+          ref={menu.toggle}
+          type="button"
+          className="workspace__menu-button"
+          aria-expanded={menu.open}
+          aria-controls="workspace-menu"
+          onClick={() => menu.setOpen(!menu.open)}
+        >
+          <span className="workspace__menu-icon" aria-hidden="true" />
+          Menu
+        </button>
+      </header>
+
+      <div className="workspace__backdrop" aria-hidden="true" onClick={() => menu.setOpen(false)} />
+
+      <aside
+        id="workspace-menu"
+        ref={menu.drawer}
+        tabIndex={-1}
+        className="workspace__sidebar"
+        aria-label="Menu do painel"
+      >
+        <div className="workspace__sidebar-head">
+          <NavLink to={PANEL_HOME} end className="workspace__brand" aria-label="Início do painel">
+            <BrandLogo size={36} />
+          </NavLink>
+          <Button variant="ghost" size="sm" className="workspace__close" onClick={() => menu.setOpen(false)}>
+            Fechar
+          </Button>
+        </div>
         <nav aria-label="Principal" className="workspace__nav">
           <NavLink to={PANEL_HOME} end className="workspace__link">
             Início
@@ -55,6 +126,7 @@ export function WorkspaceLayout({ manifests }: { manifests: readonly FeatureMani
           </Button>
         </div>
       </aside>
+
       <main className="workspace__content">
         <Suspense fallback={<Spinner />}>
           <Outlet />

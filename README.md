@@ -17,7 +17,7 @@ npm install
 npm run db:start        # Supabase local no Docker (aplica as migrations)
 npm run setup:local     # gera .env.local e supabase/functions/.env
 npm run user:superadmin -- voce@dominia.com.br "Seu Nome"   # pede a senha (mín. 10 caracteres)
-npm run functions:serve # (outro terminal) Edge Function `users`
+npm run functions:serve # (outro terminal) Edge Functions `users` e `ai-settings`
 npm run dev             # http://localhost:5173
 ```
 
@@ -65,6 +65,44 @@ Sintaxe dos textos dos modelos: `# ` título, `- ` lista, `**negrito**`, `---` q
 
 Decisões em [docs/arquitetura.md](docs/arquitetura.md#comercial-clientes-propostas-e-contratos-features-clients-proposals-contracts).
 
+## Central de IA
+
+Menu **Administração → Central de IA** (permissão `ia`, exclusiva do superadmin), em cinco abas:
+
+- **Provedores e chaves**: cole a chave de API da Anthropic, OpenAI, Google Gemini, Groq ou NVIDIA. A chave é validada no provedor, guardada **cifrada no Supabase Vault** (o navegador só vê os 4 últimos caracteres) e os modelos de texto que ela libera viram o catálogo. Dá para atualizar o catálogo, trocar a chave, desconectar e testar a transcrição de áudio.
+- **Modelos**: escolha o **modelo padrão** e, se quiser, um modelo próprio para cada **uso** da IA no sistema; habilite/desabilite modelos do catálogo (com o preço de cada um); teste o modelo que responde por cada uso (**Testar**) e se ele lê imagens (**Testar imagem**).
+- **Prompts**: o prompt de sistema de cada uso, editável, com histórico (“usar este texto”) e “voltar ao padrão”. Vale na próxima chamada.
+- **Consumo**: gasto **estimado** de hoje, da semana, do mês e do mês passado (em US$ e R$), projeção do mês, quebra por uso e por modelo, extrato das chamadas e o **orçamento mensal** — só avisa (a partir de 80%) ou também **bloqueia** as chamadas ao atingir o limite.
+- **Preços**: tabela em US$ por 1 milhão de tokens, por prefixo do código do modelo. Os provedores não informam preço pela API: a tabela vem semeada (valores do projeto de referência, conferidos em 05/11/2026) e deve ser revisada na página de cada provedor. O custo mostrado é estimativa; a cobrança oficial é a fatura do provedor.
+
+O resto da aplicação nunca escolhe provedor, modelo ou prompt — pede pelo **uso**:
+
+```sql
+-- 1. migration da funcionalidade (o prompt padrão é opcional e editável depois na Central)
+select public.register_ai_purpose('propostas.resumo', 'Resumo de propostas', 'Resume a proposta para o e-mail',
+  100, 'Resuma a proposta em até 5 linhas, em português, para um e-mail ao cliente.');
+```
+
+```ts
+// 2. Edge Function (servidor): supabase/functions/_shared/ai
+const ai = createAi(auth.admin)
+const { text } = await ai.complete({ purpose: 'propostas.resumo', actorId: auth.userId }, { user })
+
+// 3. Tela: mostra o recurso só se houver modelo para o uso (de '@/features/ai-center')
+const ia = useAiAvailable('propostas.resumo')
+
+// 4. Fala → texto, de qualquer tela (Edge Function `ai-transcribe`)
+<DictationButton purpose="reunioes.ata" onText={(t) => setNotas((n) => `${n} ${t}`)} />
+const transcribe = useAiTranscription('reunioes.ata') // transcribe(audioBlob)
+
+// 5. Imagens para a IA olhar (prints, fotos de documentos): reduza no navegador…
+const image = await prepareImageForAi(file) // Result<{ mime, data }> — JPEG de até 1600px
+// …e repasse na sua Edge Function (leia o corpo com readJsonBody(req, IMAGE_BODY_BYTES))
+await ai.complete({ purpose, actorId }, { user: 'Liste os lançamentos da Imagem 1.', images: [image] })
+```
+
+Uso sem modelo próprio cai no padrão; trocar modelo, prompt ou preço na Central vale na hora, sem mudar código. Toda chamada fica em `ai_usage_log` (com tokens e custo estimado); toda mudança de configuração, em `ai_audit_log`; toda mudança de prompt, em `ai_prompt_history`. Detalhes em [docs/arquitetura.md](docs/arquitetura.md#central-de-ia-feature-ai-center).
+
 ## Supabase (produção)
 
 1. Crie o projeto (conta própria da Domínia — não reutilize o do `milenacavichi`).
@@ -72,7 +110,7 @@ Decisões em [docs/arquitetura.md](docs/arquitetura.md#comercial-clientes-propos
 3. **Authentication → Providers**: mantenha **Email habilitado** e desative **Allow new users to sign up**. ⚠️ Não desative o provedor de e-mail: isso impede o login de todos. (No `config.toml` local, `[auth.email] enable_signup` é o liga/desliga do _provedor_; o cadastro público é `[auth] enable_signup`.)
 4. **Authentication → URL Configuration**: cadastre a URL de produção (e `http://localhost:5173`) em Site URL / Redirect URLs — o convite e a recuperação de senha voltam para `/definir-senha`.
 5. Política de senha: mínimo de 10 caracteres (alinhado a `PASSWORD_MIN_LENGTH` no front e às regras da função).
-6. `supabase secrets set ALLOWED_ORIGINS=https://<dominio-de-producao>` e `supabase functions deploy users`.
+6. `supabase secrets set ALLOWED_ORIGINS=https://<dominio-de-producao>` e `supabase functions deploy users ai-settings ai-transcribe`.
 7. SMTP próprio (o e-mail padrão do Supabase é limitado e só serve para testes).
 8. Crie o primeiro superadmin (acima) e **ative 2FA** quando a feature existir (ver "Próximos passos").
 
@@ -85,7 +123,7 @@ Importe o repositório; cadastre `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e
 | Comando                      | O que faz                                                               |
 | ---------------------------- | ----------------------------------------------------------------------- |
 | `npm run verify`             | formatação + lint + tipos + arquitetura + registro de features + testes |
-| `npm test`                   | Vitest (domínio, casos de uso, telas, regras da Edge Function)          |
+| `npm test`                   | Vitest (domínio, casos de uso, telas, Edge Functions e gateway de IA)   |
 | `npm run db:test`            | testes pgTAP do controle de acesso no banco (precisa do `db:start`)     |
 | `npm run check:architecture` | falha se uma camada/feature violar a regra de dependência               |
 | `npm run check:features`     | manifests × `register_feature`; bloqueia reescrita da regra de acesso   |
@@ -107,6 +145,7 @@ O `check:architecture` impede importar `provisional` de qualquer outro lugar, en
 2. `src/features/<chave>/` com `manifest.ts` (menu + rotas) e `index.ts` (API pública).
 3. Acrescente o manifest em `src/app/feature-registry.ts`. Menu, dashboard e rotas se montam sozinhos, já protegidos por `RequirePermission`.
 4. Servidor: `requirePerm(req, '<chave>', 2)` de `supabase/functions/_shared/auth.ts`.
+5. Usa IA? Registre o uso (`register_ai_purpose`) e chame `createAi(admin).complete(...)` — ver [Central de IA](#central-de-ia).
 
 ## Próximos passos (fora desta base)
 

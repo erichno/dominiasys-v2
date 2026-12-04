@@ -28,13 +28,16 @@ src/
     proposals/         propostas comerciais com itens por linha de negócio (Consulting/Solutions/Academy/Products)
     contracts/         modelos de contrato com variáveis/parâmetros, contratos gerados da proposta, marcos e parcelas, impressão/PDF
     company/           perfil da Domínia (contratada), usado como variáveis nos documentos
+    ai-center/         Central de IA: chaves dos provedores, catálogo de modelos, modelo de cada uso; useAiAvailable
     workspace/         casca da área logada (menu por permissão, dashboard)
     landing/           página principal pública (conteúdo da Apresentação Comercial)
     business-lines/    Consulting/Solutions/Academy/Products (placeholders com permissão)
 supabase/
   migrations/          schema: perfis, registro de features/permissões, auditoria, quadros, comercial
   functions/users/     Edge Function de gestão de usuários (+ rules.ts puro e testado)
-  tests/               pgTAP: controle de acesso, quadros e comercial
+  functions/ai-settings/  Edge Function da Central de IA: o que envolve a chave (conectar, catálogo, testar)
+  functions/_shared/ai/   GATEWAY DE IA para todas as Edge Functions (hexagonal: domínio, portas, provedores)
+  tests/               pgTAP: controle de acesso, quadros, comercial e Central de IA
 ```
 
 ## Regra de dependência (verificada por `npm run check:architecture`)
@@ -113,6 +116,41 @@ Três features independentes (cada uma com a própria permissão: `clientes`, `p
 
 - **Fora desta rodada**: área do cliente (aprovar proposta e assinar online), assinatura eletrônica, editor rico e importação de .docx, cobrança/pagamentos, anexos na ficha pública, parcelas desiguais.
 
+## Central de IA (feature `ai-center`)
+
+Configura a IA **uma vez** e a entrega para a aplicação toda. Inspirada em "Configurações → Inteligência artificial" do projeto de referência, com estas decisões:
+
+- **A aplicação fala em _usos_, não em modelos.** Cada funcionalidade registra o seu uso (`register_ai_purpose('propostas.resumo', …)`, aditivo e idempotente como `register_feature`). Na área **Modelos** o superadmin escolhe o modelo **padrão** e, se quiser, um modelo próprio por uso. Quem chama a IA nunca sabe o provedor: trocar de modelo não muda código. No projeto de referência isso se chamava "prompts com modelo por prompt" e o modelo em uso era um só.
+- **Uma regra só para escolher o modelo**: `public.ai_model_for(uso)` — o modelo próprio, se habilitado e com o provedor conectado; senão o do `padrao`; senão nenhum (IA desligada para aquele uso). O gateway do servidor usa essa função; `public.ai_available(uso)` responde a qualquer pessoa ativa se há IA (sem revelar provedor/modelo); `domain/ai-center.ts` só espelha a regra para mostrar na tela.
+- **Chave no Supabase Vault**, cifrada (`ai_provider:<id>`), lida só por `ai_provider_key()` com a chave de serviço. O navegador recebe os 4 últimos caracteres. No projeto de referência a chave ficava numa tabela sem política; o Vault a cifra em repouso.
+- **A chave é validada antes de ser guardada**: a Edge Function `ai-settings` busca os modelos no provedor com a chave colada; se o provedor recusa, nada é salvo. Chave e catálogo são gravados numa transação (`ai_save_provider`).
+- **Navegador × Edge Function**: o que envolve a chave (conectar, atualizar catálogo, desconectar, testar) passa pela função; o que não envolve (habilitar modelo, escolher o modelo de um uso) vai direto ao banco com RLS (`has_perm('ia', 2)`) e privilégios por coluna. Autor e data vêm do servidor (gatilho).
+- **Nada aponta para o vazio**: escolha de uso referencia o modelo do catálogo (FK). Modelo que some do provedor (ou provedor desconectado) leva junto a escolha — o uso volta ao padrão e a tela avisa quais usos foram afetados. Desabilitar um modelo em uso é recusado (gatilho) e escolher modelo desabilitado também.
+- **Rastro**: `ai_audit_log` (conectar, atualizar, desconectar, habilitar, escolher; append-only, nem a chave de serviço altera) e `ai_usage_log` (cada chamada: uso, modelo, tokens, tempo, erro). A tela de modelos mostra chamadas e tokens dos últimos 30 dias por uso.
+- **Gateway hexagonal no servidor** (`supabase/functions/_shared/ai`): `domain.ts` (tipos, erros com mensagem de tela, regras puras) · `ports.ts` (ProviderAdapter, AiConfigStore, UsageRecorder, HttpTransport) · `gateway.ts` (casos de uso `complete`/`transcribe`/`isAvailable`) · `billing.ts` (custo e freio do orçamento) · `prompts.ts` (qual prompt vale) · `providers/` (Anthropic, Gemini e o protocolo compatível com OpenAI, usado por OpenAI, Groq e NVIDIA) · `supabase-store.ts` (adaptador do banco) · `index.ts` (composição: `createAi(admin)`). Tudo menos os dois últimos é puro e testado no Vitest com transporte HTTP falso; erros do provedor viram mensagens em português e a chave nunca aparece em erro.
+- **Provedor novo** = linha em `ai_providers` (migration) + adaptador em `providers/` + id em `AI_PROVIDER_IDS`.
+- **Teste local sem gastar**: `AI_MOCK_URL` (em `supabase/functions/.env`) aponta todos os provedores para um simulador (`<url>/<provedor>`).
+- **Prompts editáveis**: o uso registra o seu prompt padrão (`register_ai_purpose(…, p_default_prompt)`); a Central grava um texto próprio em `ai_prompts` (gatilho registra cada mudança em `ai_prompt_history`). Na chamada vale, nesta ordem: o texto editado → o prompt padrão do uso → o `system` que o código enviar → o prompt do `padrao` (`ai_prompt_for` + `prompts.ts`). Assim o código pode ter um prompt de reserva sem impedir o ajuste pela tela.
+- **Custo estimado**: os provedores não dizem preço pela API, então `ai_prices` guarda US$ por 1M de tokens por **prefixo** do id do modelo (vence o mais longo; `''` = provedor inteiro; gratuito = custo zero). A cada chamada o gateway grava `cost_usd` e `price_source` (`tabela`, `gratis`, `desconhecido`, `sem_estimativa`) em `ai_usage_log`; a tela mostra o que ficou sem estimativa. Preços entram na auditoria. A tabela inicial foi copiada do projeto de referência: é ponto de partida, não verdade.
+- **Orçamento mensal** (`ai_settings`, uma linha): limite em US$, cotação só para exibir em R$ e a opção de **bloquear**. O gateway consulta `ai_budget_status()` antes de cada chamada (texto e transcrição) e recusa com 429 quando o gasto do mês (fuso de Brasília) atinge o limite com bloqueio ligado; o teste da Central (`completeWith`) não passa por esse freio. `ai_usage_report()` (SECURITY INVOKER, o RLS decide) entrega numa chamada os totais, a quebra por uso/modelo, a série diária e a projeção do mês.
+- **Transcrição para a aplicação toda**: `AiGateway.transcribe` escolhe o provedor do modelo do uso se ele transcreve, senão o primeiro com chave na ordem OpenAI → Groq → Gemini (OpenAI/Groq: `/audio/transcriptions` multipart; Gemini: áudio em base64 no `generateContent`). A Edge Function `ai-transcribe` atende qualquer pessoa ativa (o uso precisa estar registrado; até 25 MB); no front, `DictationButton` e `useAiTranscription` (porta `AiTranscriptionGateway`). Minutos de áudio não são estimados em custo.
+- **Imagens no pedido (visão)**: `CompletionRequest.images` leva até 6 imagens (JPG, PNG ou WebP, até 5 MB cada, em base64), conferidas por `checkImages` antes de chegar ao provedor. Cada adaptador as converte para o formato dele: Anthropic, blocos `image` antes do texto; protocolo OpenAI (OpenAI, Groq, NVIDIA), partes `image_url` com data URL; Gemini, `inline_data`. Se o provedor recusa um pedido com imagem, a mensagem sugere escolher um modelo que leia imagens: não há lista confiável de quais leem, por isso a Central oferece **Testar imagem** (`ai-settings` `test` com `withImage`, que envia um PNG vermelho de 64 px). No navegador, `prepareImageForAi(file)` reduz a imagem (lado maior 1600 px por padrão), põe fundo branco e codifica em JPEG; as regras puras ficam em `domain/images.ts`. A Edge Function que recebe imagens lê o corpo com `readJsonBody(req, IMAGE_BODY_BYTES)` (12 MB), já que o padrão é 16 KB. Os tokens das imagens entram no custo como tokens de entrada.
+- **Fora desta rodada** (existe na referência): imagens no pedido.
+
+## Responsividade (mobile first)
+
+O estilo base de toda tela é o do **celular**; telas maiores só **acrescentam** layout com `min-width`. As regras moram no design system (`src/shared/ui/provisional/styles.css`) e valem para todas as features:
+
+- **Pontos de quebra**: `40em` (640px, tablet/celular deitado: tabelas viram tabela, formulários em colunas) e `64em` (1024px, desktop: menu lateral fixo). Uma feature só cria ponto próprio quando o conteúdo pede (o menu da landing, `54em`). Nada de `max-width` em media query.
+- **Toque × mouse**: a densidade depende do ponteiro, não da largura. Botões, campos, itens de menu, chips e links de ação têm **44px** (`--touch-target`); com `pointer: fine` os controles compactos encolhem. Campos usam no mínimo 16px de fonte (abaixo disso o Safari do iPhone dá zoom ao focar). Texto nunca abaixo de 12px.
+- **Casca do painel**: no celular, barra fixa (logo + "Menu") e o menu como gaveta (foco entra nela, Esc/tocar fora/navegar fecham, a página não rola por baixo, o foco volta ao botão); no desktop, menu lateral. Respeita a área segura (notch) com `env(safe-area-inset-*)` e usa `dvh`.
+- **Tabelas**: `<Table>` empilha cada linha como cartão no celular (primeira coluna = título; as demais com o nome da coluna ao lado). O componente copia o texto do `<th>` para o `data-label` das células, então nenhuma tela precisa fazer nada; cabeçalho visualmente oculto (ex.: "Ações") deixa a célula sem rótulo. `stack={false}` mantém a grade. Na impressão, sempre tabela.
+- **Grades**: colunas automáticas usam `minmax(min(Npx, 100%), 1fr)` para nunca passar da tela; contêineres com tabela ou conteúdo largo usam `minmax(0, 1fr)`.
+- **Documentos** (proposta/contrato): a folha cabe em qualquer largura; os itens da proposta viram blocos "rótulo: valor" no celular e voltam a ser tabela no tablet, desktop e na impressão.
+- **Quadros**: no celular, uma coluna por tela (deslizar troca de coluna) e os filtros recolhidos atrás de "Filtros (n)".
+
+Para conferir uma tela nova: abra em 360px e em 1280px; não pode haver rolagem horizontal da página, e todo controle precisa ser tocável com o polegar.
+
 ## Governança de usuários
 
 Decidida no servidor (`supabase/functions/users/rules.ts`, pura e testada) e espelhada no front (`domain/team-rules.ts`) só para esconder o que seria recusado:
@@ -125,9 +163,10 @@ Decidida no servidor (`supabase/functions/users/rules.ts`, pura e testada) e esp
 
 ## Testes
 
-| Camada                            | Ferramenta                 | Onde                                     |
-| --------------------------------- | -------------------------- | ---------------------------------------- |
-| domínio, casos de uso, telas      | Vitest (+ Testing Library) | `src/**/*.test.ts(x)`                    |
-| regras da Edge Function           | Vitest                     | `supabase/functions/users/rules.test.ts` |
-| banco (RLS, permissões, gatilhos) | pgTAP                      | `supabase/tests/*.sql`                   |
-| fronteiras de arquitetura         | script                     | `scripts/check-architecture.mjs`         |
+| Camada                            | Ferramenta                 | Onde                                 |
+| --------------------------------- | -------------------------- | ------------------------------------ |
+| domínio, casos de uso, telas      | Vitest (+ Testing Library) | `src/**/*.test.ts(x)`                |
+| regras das Edge Functions         | Vitest                     | `supabase/functions/*/rules.test.ts` |
+| gateway e provedores de IA        | Vitest                     | `supabase/functions/_shared/ai/**`   |
+| banco (RLS, permissões, gatilhos) | pgTAP                      | `supabase/tests/*.sql`               |
+| fronteiras de arquitetura         | script                     | `scripts/check-architecture.mjs`     |

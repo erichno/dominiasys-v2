@@ -1,3 +1,4 @@
+import { useId, useState } from 'react'
 import type { CardFilter } from '../domain/card-filters'
 import { CARD_TYPE_LABELS, CARD_TYPES, type CardType } from '../domain/card'
 import type { BoardLabel } from '../domain/label'
@@ -27,8 +28,17 @@ export function BoardToolbar({
   onToggleSubtasks,
 }: BoardToolbarProps) {
   const mine = filter.assigneeId === myId
+  // No celular os filtros ficam recolhidos atrás de um botão (do tablet em diante, sempre à vista).
+  const [expanded, setExpanded] = useState(false)
+  const moreId = useId()
+  const active = [filter.assigneeId, filter.type, filter.labelId, filter.hideSubtasks].filter(Boolean).length
   return (
-    <div className="bd-toolbar" role="search" aria-label="Filtros do quadro">
+    <div
+      className="bd-toolbar"
+      role="search"
+      aria-label="Filtros do quadro"
+      data-expanded={expanded || undefined}
+    >
       <TextField
         label="Buscar"
         type="search"
@@ -38,54 +48,70 @@ export function BoardToolbar({
       />
       <button
         type="button"
-        className="bd-chip"
-        aria-pressed={mine}
-        onClick={() => onFilter({ assigneeId: mine ? '' : myId })}
+        className="bd-chip bd-toolbar__toggle"
+        aria-expanded={expanded}
+        aria-controls={moreId}
+        onClick={() => setExpanded(!expanded)}
       >
-        Meus cards
+        Filtros{active > 0 && ` (${active})`}
       </button>
-      <SelectField
-        label="Responsável"
-        value={filter.assigneeId}
-        onChange={(event) => onFilter({ assigneeId: event.target.value })}
-      >
-        <option value="">Todos os responsáveis</option>
-        {people.map((person) => (
-          <option key={person.id} value={person.id}>
-            {person.fullName ?? '—'}
-          </option>
-        ))}
-      </SelectField>
-      <SelectField
-        label="Tipo"
-        value={filter.type}
-        onChange={(event) => onFilter({ type: event.target.value as CardType | '' })}
-      >
-        <option value="">Todos os tipos</option>
-        {CARD_TYPES.map((type) => (
-          <option key={type} value={type}>
-            {CARD_TYPE_LABELS[type]}
-          </option>
-        ))}
-      </SelectField>
-      <SelectField
-        label="Rótulo"
-        value={filter.labelId}
-        onChange={(event) => onFilter({ labelId: event.target.value })}
-      >
-        <option value="">Todos os rótulos</option>
-        {labels.map((label) => (
-          <option key={label.id} value={label.id}>
-            {label.name}
-          </option>
-        ))}
-      </SelectField>
-      <button type="button" className="bd-chip" aria-pressed={showLabelText} onClick={onToggleLabelText}>
-        Texto dos rótulos
-      </button>
-      <button type="button" className="bd-chip" aria-pressed={filter.hideSubtasks} onClick={onToggleSubtasks}>
-        Sem subtarefas
-      </button>
+      <div id={moreId} className="bd-toolbar__more">
+        <button
+          type="button"
+          className="bd-chip"
+          aria-pressed={mine}
+          onClick={() => onFilter({ assigneeId: mine ? '' : myId })}
+        >
+          Meus cards
+        </button>
+        <SelectField
+          label="Responsável"
+          value={filter.assigneeId}
+          onChange={(event) => onFilter({ assigneeId: event.target.value })}
+        >
+          <option value="">Todos os responsáveis</option>
+          {people.map((person) => (
+            <option key={person.id} value={person.id}>
+              {person.fullName ?? '—'}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="Tipo"
+          value={filter.type}
+          onChange={(event) => onFilter({ type: event.target.value as CardType | '' })}
+        >
+          <option value="">Todos os tipos</option>
+          {CARD_TYPES.map((type) => (
+            <option key={type} value={type}>
+              {CARD_TYPE_LABELS[type]}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="Rótulo"
+          value={filter.labelId}
+          onChange={(event) => onFilter({ labelId: event.target.value })}
+        >
+          <option value="">Todos os rótulos</option>
+          {labels.map((label) => (
+            <option key={label.id} value={label.id}>
+              {label.name}
+            </option>
+          ))}
+        </SelectField>
+        <button type="button" className="bd-chip" aria-pressed={showLabelText} onClick={onToggleLabelText}>
+          Texto dos rótulos
+        </button>
+        <button
+          type="button"
+          className="bd-chip"
+          aria-pressed={filter.hideSubtasks}
+          onClick={onToggleSubtasks}
+        >
+          Sem subtarefas
+        </button>
+      </div>
     </div>
   )
 }
