@@ -143,3 +143,17 @@
     gap: 0.25rem;
   }
 }
+
+/* Impressão de documentos (proposta/contrato): só o conteúdo, sem o menu lateral. */
+@media print {
+  .workspace {
+    display: block;
+    min-height: 0;
+  }
+  .workspace__sidebar {
+    display: none;
+  }
+  .workspace__content {
+    padding: 0;
+  }
+}

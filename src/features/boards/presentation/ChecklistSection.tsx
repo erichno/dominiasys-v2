@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useBoards } from './boards-context'
-import { useLoad } from './use-load'
+import { useLoad } from '@/shared/kernel/use-load'
 import { checklistProgress } from '../domain/checklist'
 import { Alert, Button, Spinner, TextField } from '@/shared/ui'
 

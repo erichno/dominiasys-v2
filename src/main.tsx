@@ -6,6 +6,9 @@ import { composeServices } from './app/composition-root'
 import { readConfig } from './app/config'
 import { AuthProvider } from '@/features/access-control'
 import { BoardsProvider } from '@/features/boards'
+import { ClientsProvider } from '@/features/clients'
+import { ContractsProvider } from '@/features/contracts'
+import { ProposalsProvider } from '@/features/proposals'
 import './shared/ui' // tokens e estilos do design system (provisório)
 
 const container = document.getElementById('root')
@@ -32,7 +35,13 @@ if (!configResult.ok) {
       <BrowserRouter>
         <AuthProvider services={services.accessControl}>
           <BoardsProvider services={services.boards}>
-            <App contactUrl={configResult.config.contactUrl} />
+            <ClientsProvider services={services.clients}>
+              <ProposalsProvider services={services.proposals}>
+                <ContractsProvider services={services.contracts}>
+                  <App contactUrl={configResult.config.contactUrl} />
+                </ContractsProvider>
+              </ProposalsProvider>
+            </ClientsProvider>
           </BoardsProvider>
         </AuthProvider>
       </BrowserRouter>

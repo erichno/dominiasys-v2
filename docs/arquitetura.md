@@ -8,8 +8,8 @@ Monorepo único (front + Supabase), organizado por **features** (pacotes vertica
 src/
   app/                 raiz de composição: config, DI (composition-root), registro de features, rotas
   shared/
-    kernel/            tipos sem dependência (Result, contrato de FeatureManifest)
-    infrastructure/    cliente Supabase (único ponto que o cria)
+    kernel/            tipos e utilitários sem dependência (Result, FeatureManifest, dinheiro/datas, useLoad)
+    infrastructure/    cliente Supabase (único ponto que o cria) e tradução de erros do PostgREST
     ui/                FRONTEIRA do design system (index.ts) + provisional/ (a ser substituído)
   features/
     access-control/    login, sessão, permissões, gestão de usuários  ← feature "de verdade"
@@ -24,13 +24,16 @@ src/
       infrastructure/  adaptadores Supabase (PostgREST + RLS), com tradução de erros do banco
       presentation/    React: lista, quadro (dnd-kit), painel do card; hooks de estado
       testing/         fakes em memória das portas
+    clients/           clientes (empresa ou pessoa) e contatos
+    proposals/         propostas comerciais com itens por linha de negócio (Consulting/Solutions/Academy/Products)
+    contracts/         modelos de contrato com variáveis, contratos gerados da proposta, impressão/PDF
     workspace/         casca da área logada (menu por permissão, dashboard)
     landing/           página principal pública (conteúdo da Apresentação Comercial)
     business-lines/    Consulting/Solutions/Academy/Products (placeholders com permissão)
 supabase/
-  migrations/          schema: perfis, registro de features/permissões, auditoria, quadros
+  migrations/          schema: perfis, registro de features/permissões, auditoria, quadros, comercial
   functions/users/     Edge Function de gestão de usuários (+ rules.ts puro e testado)
-  tests/               pgTAP: controle de acesso e quadros
+  tests/               pgTAP: controle de acesso, quadros e comercial
 ```
 
 ## Regra de dependência (verificada por `npm run check:architecture`)
@@ -79,6 +82,20 @@ Segue o recurso "Atividades" do projeto de referência, com estas decisões:
 - **Escritas sem permissão não dão erro no RLS** (afetam 0 linhas). O adaptador trata "nenhuma linha afetada" como falha (`fromWrite`), em vez de mostrar sucesso falso.
 - **Arrastar**: `domain/drag.ts` calcula coluna e posição (subindo entra antes do alvo; descendo, depois). A tela aplica a mudança na hora e reverte (`reload`) se o servidor recusar. Quem só vê recebe cards comuns (sem atributos de arrastável).
 - **Fora desta rodada** (existem na referência): compartilhar quadro com colaboradores externos (papel `collaborator`, tabela `board_members` e Edge Function `board-share`), importar pendências em lote, visão "Todos os cards", anexos de imagem e imagem de fundo (dependem de Storage).
+
+## Comercial: clientes, propostas e contratos (features `clients`, `proposals`, `contracts`)
+
+Três features independentes (cada uma com a própria permissão: `clientes`, `propostas`, `contratos`; admin edita, equipe vê clientes e propostas), no grupo de menu **Comercial**. Decisões:
+
+- **Sem dependência entre elas.** Uma feature não importa a outra. Proposta e contrato precisam do nome do cliente, e o contrato precisa de dados da proposta: isso entra por portas próprias (`ClientDirectory`, `ContractSources`), implementadas na infraestrutura por **funções do banco** que devolvem só o necessário (`client_options`, `contract_sources`, `contract_source`, `contract_client`). Assim quem tem só `propostas` não abre a tabela de clientes, e um contrato não depende do código das propostas. Os links entre telas são só URLs (`/painel/contratos/novo?proposta=…`).
+- **Nada se apaga por engano.** Cliente é arquivado; só proposta em rascunho se exclui; contrato não se exclui (cancela-se, com motivo).
+- **A situação é regida por gatilhos** (o navegador pode tentar qualquer `PATCH`): transições válidas (`rascunho → enviada → aprovada | recusada`; contrato `rascunho → enviado → assinado`, cancelável), carimbos de data feitos pelo servidor e **congelamento**: proposta/contrato fora do rascunho não mudam de conteúdo (é preciso reabrir). Contrato assinado ou cancelado é definitivo. Só proposta _aprovada_ gera contrato, e para o mesmo cliente.
+- **Proposta salva por inteiro** na função `proposal_save` (cabeçalho + itens numa transação, `SECURITY INVOKER`: RLS e grants valem como se o navegador escrevesse direto). Numeração (`PROP-0001`, `CONT-0001`) e autor vêm do servidor.
+- **Itens por linha de negócio** com cobrança `unico`, `mensal` ou `hora`. O domínio (`pricing.ts`) separa o _valor inicial_ (único + horas, menos desconto) da _recorrência mensal_; valores trafegam em **centavos inteiros**.
+- **Contrato = texto congelado.** O modelo (`contract_templates`) usa variáveis `{{cliente_nome}}`, `{{proposta_valor_total}}`…; ao gerar, o texto é preenchido e salvo, e dali em diante não depende mais do modelo nem da proposta. Dado que falta vira `[preencher: …]`, destacado no documento, e **bloqueia o envio** até ser resolvido. Variável desconhecida no modelo é recusada ao salvar o modelo (erro de digitação). O texto usa uma sintaxe mínima (`# ` título, `- ` lista), renderizada como React — nada de HTML de entrada, sem sanitização a manter.
+- **PDF = impressão do navegador** (`@media print` esconde menu e cabeçalho; `Paper` do design system é a folha clara). Assinatura é _registrada_ (quem, quando) — não há assinatura eletrônica nem área do cliente.
+- O **modelo de partida** (`starter-template.ts`) é um ponto de partida, não aconselhamento jurídico: revisar com quem responde juridicamente pela Domínia (os dados da Domínia ficam como `[preencher: …]`).
+- **Fora desta rodada**: área do cliente (aprovar proposta e assinar online), assinatura eletrônica, editor rico e importação de .docx, cobrança/pagamentos, perfil da empresa (dados da Domínia como variáveis).
 
 ## Governança de usuários
 

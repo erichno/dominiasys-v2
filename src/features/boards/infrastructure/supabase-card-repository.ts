@@ -3,7 +3,7 @@ import type { CardActivity } from '../domain/activity'
 import type { Card, CardChanges } from '../domain/card'
 import type { ChecklistItem } from '../domain/checklist'
 import type { CardComment } from '../domain/comment'
-import { fromQuery, fromWrite } from './postgrest'
+import { fromQuery, fromWrite } from '@/shared/infrastructure/postgrest'
 import {
   CARD_COLUMNS,
   toActivity,

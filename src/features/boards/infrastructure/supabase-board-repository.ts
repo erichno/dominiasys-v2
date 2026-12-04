@@ -4,7 +4,7 @@ import type { BoardData } from '../domain/board-data'
 import type { BoardColumn, ColumnSeed } from '../domain/column'
 import type { BoardLabel } from '../domain/label'
 import type { Person } from '../domain/person'
-import { fromQuery, fromWrite, readAll } from './postgrest'
+import { fromQuery, fromWrite, readAll } from '@/shared/infrastructure/postgrest'
 import {
   BOARD_COLUMNS,
   CARD_COLUMNS,

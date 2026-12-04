@@ -52,6 +52,16 @@ Para **produção**, defina `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` no term
 
 Menu **Trabalho → Quadros** (permissão `quadros`): quadros Kanban/Scrum com colunas editáveis, cards arrastáveis, tipos (tarefa, bug, melhoria, história com cards filhos), prioridade, prazo, vários responsáveis, rótulos, checklist, comentários e histórico, além de busca e filtros. Detalhes e decisões em [docs/arquitetura.md](docs/arquitetura.md#quadros-feature-boards).
 
+## Comercial
+
+Menu **Comercial** (permissões `clientes`, `propostas` e `contratos`):
+
+- **Clientes**: empresa ou pessoa (CNPJ/CPF validados), situação (lead, ativo, inativo), contatos com contato principal, busca e arquivamento.
+- **Propostas**: itens por linha de negócio (Consulting, Solutions, Academy, Products) com cobrança única, mensal ou por hora; desconto, validade e condições; rascunho → enviada → aprovada/recusada; documento imprimível (PDF).
+- **Contratos**: modelos com variáveis (há um modelo de partida), contrato gerado de uma proposta aprovada (ou avulso), campos a preencher destacados, envio, registro de assinatura e cancelamento; impressão/PDF.
+
+Decisões em [docs/arquitetura.md](docs/arquitetura.md#comercial-clientes-propostas-e-contratos-features-clients-proposals-contracts).
+
 ## Supabase (produção)
 
 1. Crie o projeto (conta própria da Domínia — não reutilize o do `milenacavichi`).
@@ -99,6 +109,7 @@ O `check:architecture` impede importar `provisional` de qualquer outro lugar, en
 
 - **2FA (TOTP) obrigatório para superadmin/admin** — o reference tem `mfa_blocked()` em `perm_level`; não foi portado aqui.
 - Tela de leitura da trilha de auditoria (os dados já são gravados).
+- Comercial: área do cliente (aprovar proposta e assinar online), assinatura eletrônica, editor rico/importação de .docx e dados da Domínia como variáveis dos modelos (ver docs/arquitetura.md).
 - Quadros: compartilhar com colaboradores externos, importar pendências em lote, visão "Todos os cards", anexos e imagem de fundo (ver docs/arquitetura.md).
 - Substituir `provisional` pelo pacote do design system e o logo pelo vetorial.
 - Canais oficiais de contato: defina `VITE_CONTACT_URL` (o portfólio marca como pendente "inserir antes da distribuição comercial").

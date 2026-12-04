@@ -1,5 +1,5 @@
 import { useBoards } from './boards-context'
-import { useLoad } from './use-load'
+import { useLoad } from '@/shared/kernel/use-load'
 import { describeActivity } from '../domain/activity'
 import { personName, type Person } from '../domain/person'
 import { Alert, Spinner } from '@/shared/ui'

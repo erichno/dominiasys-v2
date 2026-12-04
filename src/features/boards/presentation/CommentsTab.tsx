@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useBoards } from './boards-context'
-import { useLoad } from './use-load'
+import { useLoad } from '@/shared/kernel/use-load'
 import { personName, type Person } from '../domain/person'
 import { useAccess } from '@/features/access-control'
 import { Alert, Button, Spinner, TextAreaField } from '@/shared/ui'

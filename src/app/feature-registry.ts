@@ -1,5 +1,8 @@
 import { accessControlManifest } from '@/features/access-control'
 import { boardsManifest } from '@/features/boards'
+import { clientsManifest } from '@/features/clients'
+import { contractsManifest } from '@/features/contracts'
+import { proposalsManifest } from '@/features/proposals'
 import { businessLineManifests } from '@/features/business-lines'
 import type { FeatureManifest } from '@/shared/kernel/feature-manifest'
 
@@ -10,6 +13,9 @@ import type { FeatureManifest } from '@/shared/kernel/feature-manifest'
  */
 export const featureManifests: readonly FeatureManifest[] = [
   boardsManifest,
+  clientsManifest,
+  proposalsManifest,
+  contractsManifest,
   ...businessLineManifests,
   accessControlManifest,
 ]
