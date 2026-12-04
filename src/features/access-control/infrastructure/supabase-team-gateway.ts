@@ -1,10 +1,10 @@
-import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js'
 import type { MemberChanges, NewMemberInput, TeamGateway } from '../application/ports'
 import { ACCESS_LEVEL_NAMES, type AccessLevelName } from '../domain/access-level'
 import { isRole, ROLES } from '../domain/role'
 import type { PermissionOverrides, RoleDefaults, TeamMember } from '../domain/team-member'
+import { invokeFunction } from '@/shared/infrastructure/edge-functions'
 import type { SupabaseClient } from '@/shared/infrastructure/supabase-client'
-import { appError, err, ok, okVoid, type AppError, type Result } from '@/shared/kernel/result'
+import { appError, err, ok, okVoid, type Result } from '@/shared/kernel/result'
 
 interface MemberDto {
   id: string
@@ -42,17 +42,6 @@ const toMember = (dto: MemberDto): TeamMember | null =>
       }
     : null
 
-/** Extrai a mensagem `{ error }` que a Edge Function devolve em respostas de erro. */
-async function readFunctionError(error: unknown): Promise<AppError> {
-  if (error instanceof FunctionsHttpError) {
-    const body = (await error.context.json().catch(() => null)) as { error?: unknown } | null
-    if (typeof body?.error === 'string') return appError(`http-${error.context.status}`, body.error)
-  }
-  // Sem resposta da função (bloqueio de CORS, função ausente ou fora do ar): não é erro da pessoa.
-  if (error instanceof FunctionsFetchError || error instanceof FunctionsRelayError) return UNREACHABLE_ERROR
-  return FALLBACK_ERROR
-}
-
 export class SupabaseTeamGateway implements TeamGateway {
   private readonly client: SupabaseClient
 
@@ -60,10 +49,8 @@ export class SupabaseTeamGateway implements TeamGateway {
     this.client = client
   }
 
-  private async call<T>(body: Record<string, unknown>): Promise<Result<T>> {
-    const { data, error } = await this.client.functions.invoke('users', { body })
-    if (error) return err(await readFunctionError(error))
-    return ok(data as T)
+  private call<T>(body: Record<string, unknown>): Promise<Result<T>> {
+    return invokeFunction<T>(this.client, 'users', body, UNREACHABLE_ERROR)
   }
 
   async listMembers() {

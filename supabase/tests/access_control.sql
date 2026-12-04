@@ -49,7 +49,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select is((select count(*)::int from public.profiles), 1, 'staff vê só o próprio perfil');
 select is(public.has_perm('solutions', 1), false, 'has_perm usa o usuário logado');
 select is((select public.my_permissions() ->> 'role'), 'staff', 'my_permissions devolve o papel');
-select is(jsonb_array_length(public.my_permissions() -> 'features'), 10, 'my_permissions devolve as 10 funcionalidades');
+select is(jsonb_array_length(public.my_permissions() -> 'features'), 11, 'my_permissions devolve as 11 funcionalidades');
 
 -- O navegador não consegue se promover nem mexer nas permissões.
 select throws_ok($$update public.profiles set role = 'superadmin' where id = '00000000-0000-0000-0000-0000000000a3'$$,

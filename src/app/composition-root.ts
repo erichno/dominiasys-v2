@@ -1,6 +1,8 @@
 import type { AppConfig } from './config'
 import type { AccessControlServices } from '@/features/access-control'
 import { createSupabaseAccessControl } from '@/features/access-control/infrastructure'
+import type { AiCenterServices } from '@/features/ai-center'
+import { createSupabaseAiCenter } from '@/features/ai-center/infrastructure'
 import type { BoardsServices } from '@/features/boards'
 import { createSupabaseBoards } from '@/features/boards/infrastructure'
 import type { ClientsServices } from '@/features/clients'
@@ -13,6 +15,7 @@ import { createSupabaseClient } from '@/shared/infrastructure/supabase-client'
 
 export interface AppServices {
   readonly accessControl: AccessControlServices
+  readonly aiCenter: AiCenterServices
   readonly boards: BoardsServices
   readonly clients: ClientsServices
   readonly proposals: ProposalsServices
@@ -27,6 +30,7 @@ export function composeServices(config: AppConfig, appOrigin: string): AppServic
   const client = createSupabaseClient(config.supabaseUrl, config.supabaseAnonKey)
   return {
     accessControl: createSupabaseAccessControl(client, appOrigin),
+    aiCenter: createSupabaseAiCenter(client),
     boards: createSupabaseBoards(client),
     clients: createSupabaseClients(client),
     proposals: createSupabaseProposals(client),
