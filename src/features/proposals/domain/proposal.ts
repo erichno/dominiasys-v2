@@ -36,6 +36,11 @@ export interface ProposalItem {
   readonly quantity: number
   /** Valor unitário em centavos. */
   readonly unitCents: number
+  /**
+   * Plano alternativo: o cliente escolhe um entre os alternativos. Não entra na soma da proposta até ser
+   * escolhido (ao aprovar).
+   */
+  readonly alternative: boolean
 }
 
 export interface ProposalDraft {
@@ -46,6 +51,11 @@ export interface ProposalDraft {
   /** Prazo e forma de entrega. */
   readonly deliveryNotes: string
   readonly paymentTerms: string
+  /**
+   * Texto da proposta (condições, limites, contratação…), gerado de um modelo e editável. Usa a sintaxe do
+   * kernel de modelos: `# ` título de seção, `- ` lista, `**negrito**`.
+   */
+  readonly body: string
   /** "YYYY-MM-DD" ou vazio (sem validade). */
   readonly validUntil: string
   readonly discountCents: number
@@ -59,6 +69,8 @@ export interface Proposal extends ProposalDraft {
   readonly sentAt: string | null
   readonly decidedAt: string | null
   readonly decisionNote: string
+  /** Posição (em `items`) do plano alternativo que o cliente escolheu; `null` se não há ou não foi escolhido. */
+  readonly chosenPosition: number | null
   readonly createdAt: string
 }
 
@@ -75,6 +87,7 @@ export const EMPTY_PROPOSAL_DRAFT: ProposalDraft = {
   summary: '',
   deliveryNotes: '',
   paymentTerms: '',
+  body: '',
   validUntil: '',
   discountCents: 0,
   items: [],
@@ -87,6 +100,7 @@ export const EMPTY_ITEM: ProposalItem = {
   description: '',
   quantity: 1,
   unitCents: 0,
+  alternative: false,
 }
 
 /** 12 → "PROP-0012". */
@@ -98,6 +112,7 @@ export const toProposalDraft = (proposal: Proposal): ProposalDraft => ({
   summary: proposal.summary,
   deliveryNotes: proposal.deliveryNotes,
   paymentTerms: proposal.paymentTerms,
+  body: proposal.body,
   validUntil: proposal.validUntil,
   discountCents: proposal.discountCents,
   items: proposal.items,

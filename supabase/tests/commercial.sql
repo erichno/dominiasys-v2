@@ -4,6 +4,7 @@ select plan(39);
 
 -- Independe de dados existentes: limpa dentro da transação (revertida no rollback).
 set local session_replication_role = replica;
+delete from public.client_intakes;
 delete from public.contracts;
 delete from public.contract_templates;
 delete from public.proposal_items;

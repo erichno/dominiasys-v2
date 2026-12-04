@@ -461,13 +461,66 @@ a {
   font-size: 0.9rem;
 }
 
+/* Texto de modelos (RichText) */
+.ds-rich {
+  display: grid;
+  gap: 0.75rem;
+}
+.ds-rich > * {
+  margin: 0;
+}
+.ds-rich__heading {
+  margin-top: 1rem;
+  font-size: 1.15rem;
+  break-after: avoid;
+}
+.ds-rich__heading--numbered {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.ds-rich__number {
+  color: var(--color-royal);
+  font-size: 0.85em;
+  letter-spacing: 0.08em;
+}
+.ds-rich__text {
+  overflow-wrap: anywhere;
+  orphans: 3;
+  widows: 3;
+}
+.ds-rich__list {
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.25rem;
+}
+.ds-rich__break {
+  width: 100%;
+  border: 0;
+  border-top: 1px dashed #d1d5db;
+  margin: 1rem 0;
+}
+.ds-pending {
+  background: #fde68a;
+  color: #78350f;
+  padding: 0 0.2em;
+  border-radius: 3px;
+}
+
 @media print {
   html,
   body {
     background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   .ds-no-print {
     display: none !important;
+  }
+  .ds-rich__break {
+    border: 0;
+    margin: 0;
+    break-after: page;
   }
   .ds-paper {
     max-width: none;

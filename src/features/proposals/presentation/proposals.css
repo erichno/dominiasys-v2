@@ -73,14 +73,83 @@
   font-size: 0.95rem;
   margin: 1rem 0 0.4rem;
 }
-.pr-doc__head {
-  display: grid;
-  gap: 0.35rem;
-  padding-bottom: 1rem;
-  border-bottom: 2px solid var(--color-royal);
-}
 .pr-doc__text {
   white-space: pre-line;
+}
+.pr-doc__section {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+/* Capa: faixa escura da marca (a cor sai também na impressão). */
+.pr-cover {
+  display: grid;
+  gap: 0.75rem;
+  margin: calc(-1 * clamp(1.25rem, 4vw, 3rem));
+  margin-bottom: 0;
+  padding: clamp(1.25rem, 4vw, 2.5rem) clamp(1.25rem, 4vw, 3rem);
+  background: var(--color-navy);
+  color: #fff;
+}
+.pr-cover h1 {
+  color: #fff;
+  font-size: 1.9rem;
+}
+.pr-cover__kicker {
+  margin: 0;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  color: var(--color-celeste);
+}
+.pr-cover__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin: 0;
+}
+.pr-cover__meta dt {
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-celeste);
+}
+.pr-cover__meta dd {
+  margin: 0;
+}
+.pr-plan {
+  margin-top: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid #e5e7eb;
+  border-radius: var(--radius-sm);
+  break-inside: avoid;
+}
+.pr-plan h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+.pr-plan__price {
+  margin: 0 0 0.5rem;
+  font-weight: 600;
+  color: var(--color-royal);
+}
+.pr-doc__plans {
+  margin-top: 0.5rem;
+}
+.pr-doc__chosen td {
+  background: #ecfdf5;
+  font-weight: 600;
+}
+.pr-foot {
+  display: grid;
+  gap: 0.15rem;
+  padding-top: 1rem;
+  border-top: 2px solid var(--color-royal);
+  font-size: 0.85rem;
+  color: #6b7280;
+}
+.pr-foot strong {
+  color: var(--color-navy);
 }
 .pr-doc__table {
   width: 100%;
@@ -129,4 +198,60 @@
   .pr-doc__table tr {
     break-inside: avoid;
   }
+}
+
+.pr-choose {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pr-choose legend {
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+.pr-doc__plans td:nth-child(2),
+.pr-doc__plans th:nth-child(2) {
+  text-align: right;
+  white-space: nowrap;
+}
+.pr-templates {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pr-template {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: start;
+}
+.pr-variables {
+  display: grid;
+  gap: 0.75rem;
+}
+.pr-variables__group {
+  display: grid;
+  gap: 0.35rem;
+}
+.pr-variables__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.pr-chip {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-800);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.pr-chip:hover {
+  border-color: var(--color-celeste);
 }

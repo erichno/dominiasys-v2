@@ -117,7 +117,14 @@ export default function ProposalsPage() {
       <PageHeader
         title="Propostas"
         description="Propostas comerciais por linha de negócio: Consulting, Solutions, Academy e Products."
-        actions={canEdit && <Button onClick={() => navigate('/painel/propostas/nova')}>Nova proposta</Button>}
+        actions={
+          <>
+            <Link className="ds-link" to="/painel/propostas/modelos">
+              Modelos de texto
+            </Link>
+            {canEdit && <Button onClick={() => navigate('/painel/propostas/nova')}>Nova proposta</Button>}
+          </>
+        }
       />
 
       {state.status === 'loading' && <Spinner />}

@@ -5,6 +5,8 @@ import type { BoardsServices } from '@/features/boards'
 import { createSupabaseBoards } from '@/features/boards/infrastructure'
 import type { ClientsServices } from '@/features/clients'
 import { createSupabaseClients } from '@/features/clients/infrastructure'
+import type { CompanyServices } from '@/features/company'
+import { createSupabaseCompany } from '@/features/company/infrastructure'
 import type { ContractsServices } from '@/features/contracts'
 import { createSupabaseContracts } from '@/features/contracts/infrastructure'
 import type { ProposalsServices } from '@/features/proposals'
@@ -17,6 +19,7 @@ export interface AppServices {
   readonly clients: ClientsServices
   readonly proposals: ProposalsServices
   readonly contracts: ContractsServices
+  readonly company: CompanyServices
 }
 
 /**
@@ -31,5 +34,6 @@ export function composeServices(config: AppConfig, appOrigin: string): AppServic
     clients: createSupabaseClients(client),
     proposals: createSupabaseProposals(client),
     contracts: createSupabaseContracts(client),
+    company: createSupabaseCompany(client),
   }
 }

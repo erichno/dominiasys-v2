@@ -3,15 +3,14 @@ import type { ClientOption } from '../domain/contract'
 import type { ClientSnapshot, ProposalOption, ProposalSnapshot } from '../domain/source'
 import {
   toClientOption,
-  toClientSnapshot,
   toProposalOption,
   toProposalSnapshot,
   type ClientOptionRow,
-  type ClientSnapshotJson,
   type ProposalOptionRow,
   type ProposalSourceJson,
 } from './rows'
 import { fromQuery } from '@/shared/infrastructure/postgrest'
+import { clientFromJson, companyFromJson, type CompanySnapshot } from '@/shared/kernel/party-values'
 import type { SupabaseClient } from '@/shared/infrastructure/supabase-client'
 import { appError, err, ok, type Result } from '@/shared/kernel/result'
 
@@ -46,10 +45,16 @@ export class SupabaseContractSources implements ContractSources {
 
   async client(id: string): Promise<Result<ClientSnapshot>> {
     const { data, error } = await this.db.rpc('contract_client', { p_client: id })
-    const json = fromQuery({ data: data as ClientSnapshotJson | null, error })
+    const json = fromQuery({ data: data as Record<string, unknown> | null, error })
     if (!json.ok) return json
     return json.value
-      ? ok(toClientSnapshot(json.value))
+      ? ok(clientFromJson(json.value))
       : err(appError('client-not-found', 'Cliente não encontrado.'))
+  }
+
+  async company(): Promise<Result<CompanySnapshot>> {
+    const { data, error } = await this.db.rpc('company_for_documents')
+    const json = fromQuery({ data: data as Record<string, unknown> | null, error })
+    return json.ok ? ok(companyFromJson(json.value ?? {})) : json
   }
 }

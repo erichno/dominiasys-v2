@@ -8,7 +8,8 @@ import { ContractsProvider } from './ContractsProvider'
 import ContractsPage from './ContractsPage'
 import NewContractPage from './NewContractPage'
 import TemplatesPage from './TemplatesPage'
-import { contract, createFakeContracts, template } from '../testing/fakes'
+import { companySnapshot, contract, createFakeContracts, template } from '../testing/fakes'
+import { DEVELOPMENT_CONTRACT } from '../domain/starter-template'
 import { AuthProvider, ProtectedRoute } from '@/features/access-control'
 import {
   accessContext,
@@ -132,6 +133,57 @@ describe('novo contrato', () => {
     )
   })
 
+  it('pede os dados do modelo: parâmetros com padrão, marcos e parcelas', async () => {
+    const fake = renderAt('/painel/contratos/novo?proposta=prop-1', 2, {
+      company: companySnapshot({ city: 'Campinas' }),
+      templates: [template({ body: DEVELOPMENT_CONTRACT.body })],
+    })
+    expect(await screen.findByLabelText('Dias de garantia corretiva')).toHaveValue('60')
+    expect(screen.getByLabelText('Cidade do foro')).toHaveValue('Campinas')
+    await userEvent.type(screen.getByLabelText('Horas estimadas'), '120')
+    await userEvent.type(screen.getByLabelText('Marco 1 — nome'), 'Fundação')
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar marco' }))
+    expect(screen.getByLabelText('Marco 2 — nome')).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText('Quantidade de parcelas'))
+    await userEvent.type(screen.getByLabelText('Quantidade de parcelas'), '3')
+    await userEvent.click(screen.getByRole('button', { name: 'Gerar contrato' }))
+    expect(await screen.findByText('Informe o primeiro vencimento das parcelas.')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Primeiro vencimento'), '2027-02-10')
+    await userEvent.click(screen.getByRole('button', { name: 'Gerar contrato' }))
+    await waitFor(() => expect(fake.contracts.created).toHaveLength(1))
+    const body = fake.contracts.created[0]?.body ?? ''
+    expect(body).toContain('Fundação')
+    expect(body).toContain('120 (cento e vinte)')
+    expect(body).toContain('Campinas')
+    expect(body).toContain('10/02/2027')
+  })
+
+  it('contrato avulso aceita o valor total; valor inválido é recusado', async () => {
+    const fake = renderAt('/painel/contratos/novo', 2, {
+      templates: [template({ body: 'Total {{proposta_valor_total}}' })],
+    })
+    await userEvent.click(await screen.findByLabelText('Contrato avulso (só o cliente)'))
+    await userEvent.selectOptions(screen.getByLabelText('Cliente'), 'client-1')
+    await userEvent.type(screen.getByLabelText('Valor total (R$)'), 'abc')
+    await userEvent.click(screen.getByRole('button', { name: 'Gerar contrato' }))
+    expect(await screen.findByText(/Valor total inválido/)).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText('Valor total (R$)'))
+    await userEvent.type(screen.getByLabelText('Valor total (R$)'), '1.500,00')
+    await userEvent.click(screen.getByRole('button', { name: 'Gerar contrato' }))
+    await waitFor(() => expect(fake.contracts.created[0]?.body).toBe('Total R$ 1.500,00'))
+  })
+
+  it('avisa quando faltam dados da Domínia e leva ao perfil da empresa', async () => {
+    renderAt('/painel/contratos/novo?proposta=prop-1', 2, {
+      company: companySnapshot({ legalName: '', document: '' }),
+    })
+    expect(await screen.findByText(/Faltam dados da Domínia/)).toHaveTextContent('razão social, CNPJ')
+    expect(screen.getByRole('link', { name: 'Completar o perfil' })).toHaveAttribute(
+      'href',
+      '/painel/empresa',
+    )
+  })
+
   it('sem modelo ativo, orienta a criar um', async () => {
     renderAt('/painel/contratos/novo', 2, { templates: [template({ active: false })] })
     expect(await screen.findByText(/Nenhum modelo de contrato ativo/)).toBeInTheDocument()
@@ -251,15 +303,15 @@ describe('modelos', () => {
   it('novo modelo: parte do texto pronto, insere variável e recusa variável desconhecida', async () => {
     const fake = renderAt('/painel/contratos/modelos')
     await userEvent.click(await screen.findByRole('button', { name: 'Novo modelo' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Partir do modelo pronto' }))
-    expect(screen.getByLabelText('Nome do modelo')).toHaveValue('Prestação de serviços de tecnologia')
+    await userEvent.click(screen.getByRole('button', { name: DEVELOPMENT_CONTRACT.name }))
+    expect(screen.getByLabelText('Nome do modelo')).toHaveValue(DEVELOPMENT_CONTRACT.name)
     expect((screen.getByLabelText('Texto do modelo') as HTMLTextAreaElement).value).toContain(
       '{{cliente_nome}}',
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Criar modelo' }))
     await waitFor(() =>
-      expect(fake.templates.calls).toContain('templates.create:Prestação de serviços de tecnologia'),
+      expect(fake.templates.calls).toContain(`templates.create:${DEVELOPMENT_CONTRACT.name}`),
     )
   })
 
@@ -277,7 +329,7 @@ describe('modelos', () => {
   it('clicar numa variável insere no texto', async () => {
     renderAt('/painel/contratos/modelos')
     await userEvent.click(await screen.findByRole('button', { name: 'Novo modelo' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Nome do cliente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Nome ou razão social do cliente' }))
     expect(screen.getByLabelText('Texto do modelo')).toHaveValue('{{cliente_nome}}')
   })
 })

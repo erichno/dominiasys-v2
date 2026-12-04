@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ProposalPage from './ProposalPage'
 import ProposalsPage from './ProposalsPage'
 import { ProposalsProvider } from './ProposalsProvider'
-import { clientOption, createFakeProposals, item, proposal } from '../testing/fakes'
+import TemplatesPage from './TemplatesPage'
+import { clientOption, createFakeProposals, item, proposal, template } from '../testing/fakes'
 import { AuthProvider, ProtectedRoute } from '@/features/access-control'
 import {
   accessContext,
@@ -41,8 +42,8 @@ const PROPOSALS = [
   }),
 ]
 
-function renderAt(path: string, level: 1 | 2 = 2, proposals = PROPOSALS) {
-  const fake = createFakeProposals(proposals, CLIENTS)
+function renderAt(path: string, level: 1 | 2 = 2, proposals = PROPOSALS, templates = [template()]) {
+  const fake = createFakeProposals(proposals, CLIENTS, templates)
   const access = fakeServices({
     auth: new FakeAuthGateway(session()),
     access: new FakeAccessRepository(accessContext('staff', { propostas: level, contratos: 2 })),
@@ -55,6 +56,7 @@ function renderAt(path: string, level: 1 | 2 = 2, proposals = PROPOSALS) {
             <Route element={<ProtectedRoute />}>
               <Route path="/painel/propostas" element={<ProposalsPage />} />
               <Route path="/painel/propostas/nova" element={<ProposalPage />} />
+              <Route path="/painel/propostas/modelos" element={<TemplatesPage />} />
               <Route path="/painel/propostas/:id" element={<ProposalPage />} />
             </Route>
           </Routes>
@@ -170,7 +172,7 @@ describe('proposta existente', () => {
     expect(screen.queryByLabelText('Título')).not.toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Anotação (opcional)'), 'Aceita por e-mail')
     await userEvent.click(screen.getByRole('button', { name: 'Registrar aprovação' }))
-    await waitFor(() => expect(fake.proposals.calls).toContain('setStatus:p2:aprovada:Aceita por e-mail'))
+    await waitFor(() => expect(fake.proposals.calls).toContain('approve:p2:Aceita por e-mail:-'))
   })
 
   it('aprovada oferece gerar o contrato', async () => {
@@ -192,5 +194,110 @@ describe('proposta existente', () => {
     renderAt('/painel/propostas/nada')
     expect(await screen.findByText('Proposta não encontrada.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Voltar para propostas/ })).toBeInTheDocument()
+  })
+})
+
+const PLANS = proposal({
+  id: 'p9',
+  number: 9,
+  title: 'Manutenção',
+  status: 'enviada',
+  items: [
+    item({
+      billing: 'mensal',
+      title: 'Plano Essencial',
+      unitCents: 60000,
+      alternative: true,
+      description: 'Indicado para: o básico.\n- Verificações\n- Ajustes',
+    }),
+    item({ billing: 'mensal', title: 'Plano Completo', unitCents: 120000, alternative: true }),
+  ],
+})
+
+describe('planos alternativos', () => {
+  it('o documento lista os planos sem somá-los, com a descrição formatada', async () => {
+    renderAt('/painel/propostas/p9', 2, [PLANS])
+    expect(await screen.findByRole('table', { name: 'Resumo dos planos' })).toBeInTheDocument()
+    expect(screen.getByText('O cliente escolhe um dos planos abaixo.')).toBeInTheDocument()
+    expect(screen.getByText('Indicado para: o básico.')).toBeInTheDocument()
+    expect(screen.getByText('Verificações')).toBeInTheDocument()
+    expect(screen.queryByText('Plano escolhido')).not.toBeInTheDocument()
+    expect(screen.queryByText('Recorrente')).not.toBeInTheDocument()
+  })
+
+  it('aprovar exige escolher o plano e grava a escolha', async () => {
+    const fake = renderAt('/painel/propostas/p9', 2, [PLANS])
+    await userEvent.click(await screen.findByRole('button', { name: 'Registrar aprovação' }))
+    expect(await screen.findByText('Escolha qual plano o cliente aprovou.')).toBeInTheDocument()
+    expect(fake.proposals.calls.some((c) => c.startsWith('approve'))).toBe(false)
+
+    await userEvent.click(screen.getByRole('radio', { name: /Plano Completo/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar aprovação' }))
+    await waitFor(() => expect(fake.proposals.calls).toContain('approve:p9::1'))
+  })
+
+  it('proposta aprovada destaca o plano escolhido e soma só ele', async () => {
+    renderAt('/painel/propostas/p9', 2, [{ ...PLANS, status: 'aprovada', chosenPosition: 1 }])
+    expect(await screen.findByText('Plano escolhido', { selector: 'span' })).toBeInTheDocument()
+    expect(screen.getByText('Plano escolhido (Plano Completo)')).toBeInTheDocument()
+    expect(screen.getByText(/R\$\s?1\.200,00\/mês/, { selector: 'dd' })).toBeInTheDocument()
+  })
+
+  it('no editor, o item pode ser marcado como plano alternativo e some da soma', async () => {
+    renderAt('/painel/propostas/p1')
+    await screen.findByLabelText('Título')
+    expect(screen.getByLabelText('Plano alternativo (item 1)')).not.toBeChecked()
+    await userEvent.click(screen.getByLabelText('Plano alternativo (item 1)'))
+    expect(screen.getByText(/planos alternativos não entram na soma/i)).toBeInTheDocument()
+  })
+})
+
+describe('texto a partir do modelo', () => {
+  it('aplica o modelo com os dados do cliente e preenche o texto', async () => {
+    renderAt('/painel/propostas/p1')
+    await userEvent.selectOptions(await screen.findByLabelText('Modelo de texto'), 'tpl-1')
+    await userEvent.click(screen.getByRole('button', { name: 'Gerar texto do modelo' }))
+    expect(await screen.findByText(/Texto gerado do modelo/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Texto')).toHaveValue('# Condições\n\nPara Acme Ltda.')
+  })
+
+  it('pede os parâmetros que o modelo usa', async () => {
+    renderAt('/painel/propostas/p1', 2, PROPOSALS, [
+      template({ body: 'Hora extra: {{param_hora_adicional}}', id: 'tpl-2', name: 'Com hora' }),
+    ])
+    await userEvent.selectOptions(await screen.findByLabelText('Modelo de texto'), 'tpl-2')
+    await userEvent.type(screen.getByLabelText('Valor da hora adicional'), '200')
+    await userEvent.click(screen.getByRole('button', { name: 'Gerar texto do modelo' }))
+    await waitFor(() => expect(screen.getByLabelText('Texto')).toHaveValue('Hora extra: R$ 200,00'))
+  })
+
+  it('texto com campo a preencher não deixa enviar', async () => {
+    renderAt('/painel/propostas/p1', 2, [
+      proposal({ id: 'p1', body: 'Valor: [preencher: Valor da hora adicional]' }),
+    ])
+    await userEvent.click(await screen.findByRole('button', { name: 'Salvar e enviar' }))
+    expect(await screen.findByText(/Ainda há campos para preencher/)).toBeInTheDocument()
+  })
+})
+
+describe('modelos de proposta', () => {
+  it('lista, cria a partir do modelo pronto e valida variável desconhecida', async () => {
+    const fake = renderAt('/painel/propostas/modelos')
+    expect(await screen.findByText('Serviço recorrente')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Novo modelo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Partir do modelo pronto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Criar modelo' }))
+    await waitFor(() =>
+      expect(fake.templates.calls).toEqual(['create:Serviço recorrente (manutenção e suporte)']),
+    )
+  })
+
+  it('recusa variável desconhecida', async () => {
+    renderAt('/painel/propostas/modelos')
+    await userEvent.click(await screen.findByRole('button', { name: 'Novo modelo' }))
+    await userEvent.type(screen.getByLabelText('Nome do modelo'), 'Meu modelo')
+    await userEvent.type(screen.getByLabelText('Texto do modelo'), 'Olá {{{{cliente_nme}}')
+    await userEvent.click(screen.getByRole('button', { name: 'Criar modelo' }))
+    expect(await screen.findByText(/Variável desconhecida no texto: \{\{cliente_nme\}\}/)).toBeInTheDocument()
   })
 })

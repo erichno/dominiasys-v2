@@ -54,11 +54,14 @@ Menu **Trabalho → Quadros** (permissão `quadros`): quadros Kanban/Scrum com c
 
 ## Comercial
 
-Menu **Comercial** (permissões `clientes`, `propostas` e `contratos`):
+Menu **Comercial** (permissões `clientes`, `propostas`, `contratos` e `empresa`). O fluxo é **cadastro → proposta → contrato**, e cada etapa reaproveita os dados da anterior:
 
-- **Clientes**: empresa ou pessoa (CNPJ/CPF validados), situação (lead, ativo, inativo), contatos com contato principal, busca e arquivamento.
-- **Propostas**: itens por linha de negócio (Consulting, Solutions, Academy, Products) com cobrança única, mensal ou por hora; desconto, validade e condições; rascunho → enviada → aprovada/recusada; documento imprimível (PDF).
-- **Contratos**: modelos com variáveis (há um modelo de partida), contrato gerado de uma proposta aprovada (ou avulso), campos a preencher destacados, envio, registro de assinatura e cancelamento; impressão/PDF.
+1. **Empresa** (`/painel/empresa`): os dados da Domínia (razão social, CNPJ, endereço, representante legal, PIX e banco). Entram como variáveis `{{empresa_*}}` na proposta e no contrato — nenhum dado real fica no código.
+2. **Clientes**: empresa ou pessoa (CNPJ/CPF validados), endereço, representante legal, situação, contatos, busca e arquivamento. O cadastro pode ser **direto** (equipe) ou chegar pela **ficha cadastral pública**: o link `/ficha-cadastral` (sem login) recebe os dados do cliente e cai na fila **Fichas recebidas**, onde a equipe revisa, **converte em cliente** ou descarta. A porta pública é só uma função do banco (`submit_client_intake`), com campo isca, limite de tamanho e limite global de envios; ninguém sem login lê nada.
+3. **Propostas**: itens por linha de negócio com cobrança única, mensal ou por hora; **planos alternativos** (o cliente escolhe um na aprovação); texto a partir de **modelos** (`propostas/modelos`) com variáveis e parâmetros; rascunho → enviada → aprovada/recusada; documento imprimível (PDF).
+4. **Contratos**: modelos com variáveis, contrato gerado de uma proposta aprovada (ou avulso) com **preenchimento dinâmico** — dados do cliente e da Domínia, valores por extenso, **parâmetros** (prazos, garantia, foro…), **marcos** de entrega e **parcelas** (cronograma gerado do valor total). Dado que falta vira `[preencher: …]`, destacado, e bloqueia o envio. Há dois textos de partida (desenvolvimento com anexos e manutenção); revise-os com o jurídico antes de usar. Envio, registro de assinatura, cancelamento e impressão/PDF.
+
+Sintaxe dos textos dos modelos: `# ` título, `- ` lista, `**negrito**`, `---` quebra de página, `{{variavel}}`.
 
 Decisões em [docs/arquitetura.md](docs/arquitetura.md#comercial-clientes-propostas-e-contratos-features-clients-proposals-contracts).
 
@@ -109,7 +112,7 @@ O `check:architecture` impede importar `provisional` de qualquer outro lugar, en
 
 - **2FA (TOTP) obrigatório para superadmin/admin** — o reference tem `mfa_blocked()` em `perm_level`; não foi portado aqui.
 - Tela de leitura da trilha de auditoria (os dados já são gravados).
-- Comercial: área do cliente (aprovar proposta e assinar online), assinatura eletrônica, editor rico/importação de .docx e dados da Domínia como variáveis dos modelos (ver docs/arquitetura.md).
+- Comercial: área do cliente (aprovar proposta e assinar online), assinatura eletrônica, editor rico/importação de .docx, cobrança/pagamentos e ficha pública com anexos (ver docs/arquitetura.md).
 - Quadros: compartilhar com colaboradores externos, importar pendências em lote, visão "Todos os cards", anexos e imagem de fundo (ver docs/arquitetura.md).
 - Substituir `provisional` pelo pacote do design system e o logo pelo vetorial.
 - Canais oficiais de contato: defina `VITE_CONTACT_URL` (o portfólio marca como pendente "inserir antes da distribuição comercial").

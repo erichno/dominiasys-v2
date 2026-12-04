@@ -23,6 +23,14 @@ export interface ClientRow {
   stage: string
   city: string
   state: string
+  address_street: string
+  address_number: string
+  address_complement: string
+  address_district: string
+  zip: string
+  rep_name: string
+  rep_document: string
+  rep_role: string
   notes: string
   is_archived: boolean
   created_at: string
@@ -39,7 +47,7 @@ export interface ContactRow {
 }
 
 export const CLIENT_COLUMNS =
-  'id, kind, name, document, email, phone, website, segment, stage, city, state, notes, is_archived, created_at'
+  'id, kind, name, document, email, phone, website, segment, stage, city, state, address_street, address_number, address_complement, address_district, zip, rep_name, rep_document, rep_role, notes, is_archived, created_at'
 export const CONTACT_COLUMNS = 'id, client_id, name, role, email, phone, is_primary'
 
 const pick = <T extends string>(allowed: readonly T[], value: string, fallback: T): T =>
@@ -57,6 +65,14 @@ export const toClient = (row: ClientRow): Client => ({
   stage: pick<ClientStage>(CLIENT_STAGES, row.stage, 'lead'),
   city: row.city,
   state: row.state,
+  street: row.address_street,
+  streetNumber: row.address_number,
+  complement: row.address_complement,
+  district: row.address_district,
+  zip: row.zip,
+  repName: row.rep_name,
+  repDocument: row.rep_document,
+  repRole: row.rep_role,
   notes: row.notes,
   archived: row.is_archived,
   createdAt: row.created_at,
@@ -86,6 +102,14 @@ export const toClientRow = (draft: ClientDraft) => ({
   stage: draft.stage,
   city: draft.city,
   state: draft.state,
+  address_street: draft.street,
+  address_number: draft.streetNumber,
+  address_complement: draft.complement,
+  address_district: draft.district,
+  zip: draft.zip,
+  rep_name: draft.repName,
+  rep_document: draft.repDocument,
+  rep_role: draft.repRole,
   notes: draft.notes,
 })
 

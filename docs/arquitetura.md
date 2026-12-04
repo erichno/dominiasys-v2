@@ -26,7 +26,8 @@ src/
       testing/         fakes em memória das portas
     clients/           clientes (empresa ou pessoa) e contatos
     proposals/         propostas comerciais com itens por linha de negócio (Consulting/Solutions/Academy/Products)
-    contracts/         modelos de contrato com variáveis, contratos gerados da proposta, impressão/PDF
+    contracts/         modelos de contrato com variáveis/parâmetros, contratos gerados da proposta, marcos e parcelas, impressão/PDF
+    company/           perfil da Domínia (contratada), usado como variáveis nos documentos
     workspace/         casca da área logada (menu por permissão, dashboard)
     landing/           página principal pública (conteúdo da Apresentação Comercial)
     business-lines/    Consulting/Solutions/Academy/Products (placeholders com permissão)
@@ -93,9 +94,24 @@ Três features independentes (cada uma com a própria permissão: `clientes`, `p
 - **Proposta salva por inteiro** na função `proposal_save` (cabeçalho + itens numa transação, `SECURITY INVOKER`: RLS e grants valem como se o navegador escrevesse direto). Numeração (`PROP-0001`, `CONT-0001`) e autor vêm do servidor.
 - **Itens por linha de negócio** com cobrança `unico`, `mensal` ou `hora`. O domínio (`pricing.ts`) separa o _valor inicial_ (único + horas, menos desconto) da _recorrência mensal_; valores trafegam em **centavos inteiros**.
 - **Contrato = texto congelado.** O modelo (`contract_templates`) usa variáveis `{{cliente_nome}}`, `{{proposta_valor_total}}`…; ao gerar, o texto é preenchido e salvo, e dali em diante não depende mais do modelo nem da proposta. Dado que falta vira `[preencher: …]`, destacado no documento, e **bloqueia o envio** até ser resolvido. Variável desconhecida no modelo é recusada ao salvar o modelo (erro de digitação). O texto usa uma sintaxe mínima (`# ` título, `- ` lista), renderizada como React — nada de HTML de entrada, sem sanitização a manter.
-- **PDF = impressão do navegador** (`@media print` esconde menu e cabeçalho; `Paper` do design system é a folha clara). Assinatura é _registrada_ (quem, quando) — não há assinatura eletrônica nem área do cliente.
-- O **modelo de partida** (`starter-template.ts`) é um ponto de partida, não aconselhamento jurídico: revisar com quem responde juridicamente pela Domínia (os dados da Domínia ficam como `[preencher: …]`).
-- **Fora desta rodada**: área do cliente (aprovar proposta e assinar online), assinatura eletrônica, editor rico e importação de .docx, cobrança/pagamentos, perfil da empresa (dados da Domínia como variáveis).
+- **PDF = impressão do navegador** (`@media print` esconde menu e cabeçalho; `Paper` do design system é a folha clara; `---` no texto quebra a página). Assinatura é _registrada_ (quem, quando) — não há assinatura eletrônica nem área do cliente.
+- Os **modelos de partida** (`starter-template.ts`) são pontos de partida, não aconselhamento jurídico: revisar com quem responde juridicamente pela Domínia. Cláusulas específicas de um projeto (IA, capacidades…) entram no texto do modelo ou no escopo da proposta.
+
+### Preenchimento dinâmico (proposta e contrato)
+
+- **Motor único no kernel** (`shared/kernel/template.ts`): `{{variavel}}` com catálogo por documento. Variável _conhecida mas vazia_ vira `[preencher: …]` e bloqueia o envio; variável _desconhecida_ é recusada ao salvar o modelo. Renderiza como React (`RichText`), nunca como HTML de entrada.
+- **Parâmetros** (`ParamDef`: texto, quantidade, valor, texto longo) são variáveis que a pessoa preenche ao gerar o documento, com padrão (o foro assume a cidade da Domínia). Quantidade sai "60 (sessenta)" e valor, "R$ 150,00"; valores monetários também saem por extenso (`shared/kernel/words.ts`).
+- **Marcos e parcelas** (`contracts/domain/schedule.ts`): o cronograma divide o valor total em parcelas mensais; os centavos que sobram vão para a última.
+- **Dados das partes** (`shared/kernel/party-values.ts`): cliente e Domínia viram variáveis a partir de um instantâneo; proposta e contrato não dependem do código um do outro, só do que o banco devolve (`proposal_client`, `contract_client`, `company_for_documents`).
+- **Planos alternativos**: itens marcados como alternativa não somam no total; a aprovação exige escolher um plano (o gatilho do banco confere) e só o plano escolhido segue para o contrato.
+
+### Ficha cadastral pública
+
+- Única escrita sem login: a função `submit_client_intake(p jsonb, p_website text)`. Nada de acesso direto às tabelas para `anon`. Proteções: campo isca (`website`), limite de 10 000 bytes no payload e por campo, limite global (60 envios/hora e 500 pendentes) e leitura apenas por quem tem `clientes` ≥ 2.
+- A equipe revisa a fila e **converte** (`intake_convert` cria o cliente como lead e o contato principal; documento duplicado é recusado) ou **descarta** com motivo.
+- Não há CAPTCHA nem e-mail de confirmação; se houver abuso, o próximo passo é um desafio (Turnstile) na frente da função.
+
+- **Fora desta rodada**: área do cliente (aprovar proposta e assinar online), assinatura eletrônica, editor rico e importação de .docx, cobrança/pagamentos, anexos na ficha pública, parcelas desiguais.
 
 ## Governança de usuários
 

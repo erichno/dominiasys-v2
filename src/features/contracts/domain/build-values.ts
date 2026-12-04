@@ -1,34 +1,21 @@
+import {
+  installmentLines,
+  installmentSchedule,
+  installmentValueText,
+  milestoneCount,
+  milestoneDetail,
+  milestoneSummary,
+} from './schedule'
+import type { Milestone, PaymentPlan } from './schedule'
 import type { ClientSnapshot, ProposalSnapshot } from './source'
 import { itemTotalCents, proposalValues } from './source'
-import { formatCents, formatIsoDate } from '@/shared/kernel/money'
+import { PARAMS } from './variables'
+import { formatCents, formatIsoDate, longDate } from '@/shared/kernel/money'
+import { clientValues, companyValues, type CompanySnapshot } from '@/shared/kernel/party-values'
+import { paramValues } from '@/shared/kernel/template'
+import { centsToWords, countInWords } from '@/shared/kernel/words'
 
-const MONTHS = [
-  'janeiro',
-  'fevereiro',
-  'março',
-  'abril',
-  'maio',
-  'junho',
-  'julho',
-  'agosto',
-  'setembro',
-  'outubro',
-  'novembro',
-  'dezembro',
-]
-
-/** "2026-12-04" → "4 de dezembro de 2026". */
-export function longDate(iso: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
-  if (!match) return ''
-  return `${Number(match[3])} de ${MONTHS[Number(match[2]) - 1] ?? ''} de ${match[1]}`
-}
-
-function maskDocument(digits: string): string {
-  if (digits.length === 14) return digits.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
-  if (digits.length === 11) return digits.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4')
-  return digits
-}
+export { longDate }
 
 const UNIT_BY_BILLING = { unico: '', mensal: '/mês', hora: '/hora' } as const
 
@@ -43,43 +30,75 @@ function itemLines(proposal: ProposalSnapshot): string {
     .join('\n')
 }
 
-export function clientValues(client: ClientSnapshot): Record<string, string> {
-  return {
-    cliente_nome: client.name,
-    cliente_documento: maskDocument(client.document),
-    cliente_tipo_documento:
-      client.document.length === 11 ? 'CPF' : client.document.length === 14 ? 'CNPJ' : '',
-    cliente_email: client.email,
-    cliente_telefone: client.phone,
-    cliente_cidade: [client.city, client.state].filter(Boolean).join('/'),
-    contato_nome: client.contact?.name ?? '',
-    contato_cargo: client.contact?.role ?? '',
-    contato_email: client.contact?.email ?? '',
-  }
-}
-
 export interface ContractTerms {
   readonly startsOn: string
   readonly endsOn: string
   /** Data de hoje, "YYYY-MM-DD". */
   readonly today: string
+  /** Parâmetros digitados (chave → texto), do formulário de geração. */
+  readonly params?: Readonly<Record<string, string>>
+  readonly milestones?: readonly Milestone[]
+  readonly payment?: PaymentPlan | null
+  /** Valor total informado à mão (contrato avulso, sem proposta). */
+  readonly manualTotalCents?: number
 }
 
-/** Valores que preenchem as variáveis do modelo. Sem proposta (contrato avulso), os campos dela ficam vazios. */
+/** Parâmetros não informados assumem o padrão do catálogo (o foro, a cidade da Domínia). Em branco explícito fica em branco. */
+function withDefaults(
+  typed: Readonly<Record<string, string>>,
+  company: CompanySnapshot,
+): Record<string, string> {
+  const defaults = Object.fromEntries(
+    PARAMS.map((param) => [param.key, param.key === 'param_foro' ? company.city : param.defaultValue]),
+  )
+  return { ...defaults, ...typed }
+}
+
+const whenKnown = (cents: number, text: (c: number) => string) => (cents > 0 ? text(cents) : '')
+
+/**
+ * Valores que preenchem as variáveis do modelo. Sem proposta (contrato avulso), os campos dela ficam vazios e o
+ * valor total vem de `manualTotalCents`.
+ */
 export function buildValues(
   client: ClientSnapshot,
+  company: CompanySnapshot,
   proposal: ProposalSnapshot | null,
   terms: ContractTerms,
 ): Record<string, string> {
+  const totals = proposal ? proposalValues(proposal) : null
+  const totalCents = totals ? totals.totalCents : (terms.manualTotalCents ?? 0)
+  const monthlyCents = totals?.monthlyCents ?? 0
+  const milestones = terms.milestones ?? []
+  const schedule = terms.payment ? installmentSchedule(totalCents, terms.payment) : []
+  const first = schedule[0]
+  const last = schedule[schedule.length - 1]
+
   const values: Record<string, string> = {
     ...clientValues(client),
+    ...companyValues(company),
     contrato_inicio: formatIsoDate(terms.startsOn),
     contrato_fim: formatIsoDate(terms.endsOn),
+    contrato_cidade: company.city && company.state ? `${company.city}/${company.state}` : company.city,
     data_hoje: formatIsoDate(terms.today),
     data_hoje_extenso: longDate(terms.today),
+    proposta_valor_total: whenKnown(totalCents, formatCents),
+    proposta_valor_total_extenso: whenKnown(totalCents, centsToWords),
+    proposta_valor_mensal: proposal ? (monthlyCents > 0 ? formatCents(monthlyCents) : 'não se aplica') : '',
+    proposta_valor_mensal_extenso: whenKnown(monthlyCents, centsToWords),
+    pagamento_parcelas_qtd: schedule.length > 0 ? countInWords(schedule.length) : '',
+    pagamento_parcela_valor: installmentValueText(schedule),
+    pagamento_parcela_valor_extenso: first ? centsToWords(first.cents) : '',
+    pagamento_primeiro_vencimento: first ? formatIsoDate(first.dueOn) : '',
+    pagamento_ultimo_vencimento: last ? formatIsoDate(last.dueOn) : '',
+    pagamento_dia_vencimento: first ? String(Number(first.dueOn.slice(8, 10))) : '',
+    pagamento_parcelas: installmentLines(schedule),
+    marcos_qtd: milestoneCount(milestones),
+    marcos_resumo: milestoneSummary(milestones),
+    marcos_detalhe: milestoneDetail(milestones),
+    ...paramValues(PARAMS, withDefaults(terms.params ?? {}, company)),
   }
-  if (!proposal) return values
-  const totals = proposalValues(proposal)
+  if (!proposal || !totals) return values
   return {
     ...values,
     proposta_numero: `PROP-${String(proposal.number).padStart(4, '0')}`,
@@ -88,8 +107,6 @@ export function buildValues(
     proposta_itens: itemLines(proposal),
     proposta_valor_inicial: formatCents(totals.upfrontCents),
     proposta_desconto: totals.discountCents > 0 ? formatCents(totals.discountCents) : '',
-    proposta_valor_total: formatCents(totals.totalCents),
-    proposta_valor_mensal: totals.monthlyCents > 0 ? formatCents(totals.monthlyCents) : 'não se aplica',
     proposta_prazo_entrega: proposal.deliveryNotes,
     proposta_condicoes_pagamento: proposal.paymentTerms,
   }

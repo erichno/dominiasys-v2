@@ -4,19 +4,19 @@ import { useContracts } from './contracts-context'
 import { TemplateEditor } from './TemplateEditor'
 import type { ContractTemplate, ContractTemplateDraft } from '../domain/contract'
 import { toTemplateDraft } from '../domain/contract'
-import { STARTER_TEMPLATE_BODY, STARTER_TEMPLATE_NAME } from '../domain/starter-template'
+import { STARTER_TEMPLATES, type StarterTemplate } from '../domain/starter-template'
 import { useAccess } from '@/features/access-control'
 import { formatIsoDate } from '@/shared/kernel/money'
 import { useLoad } from '@/shared/kernel/use-load'
 import { Alert, Badge, Button, Card, EmptyState, PageHeader, Spinner } from '@/shared/ui'
 
 const NEW_TEMPLATE: ContractTemplateDraft = { name: '', description: '', body: '', active: true }
-const STARTER: ContractTemplateDraft = {
-  name: STARTER_TEMPLATE_NAME,
-  description: 'Modelo de partida para serviços de tecnologia. Revise com o jurídico.',
-  body: STARTER_TEMPLATE_BODY,
+const toDraft = (starter: StarterTemplate): ContractTemplateDraft => ({
+  name: starter.name,
+  description: starter.description,
+  body: starter.body,
   active: true,
-}
+})
 
 export default function TemplatesPage() {
   const { templates } = useContracts()
@@ -25,7 +25,8 @@ export default function TemplatesPage() {
   const { state, reload } = useLoad(() => templates.list(), [templates])
   /** `null` = nada aberto; `'new'` = criando; senão, o id do modelo em edição. */
   const [open, setOpen] = useState<string | null>(null)
-  const [starter, setStarter] = useState(false)
+  /** Texto de partida escolhido (muda a `key` do editor para recarregar o formulário). */
+  const [starter, setStarter] = useState<StarterTemplate | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
   async function remove(template: ContractTemplate) {
@@ -37,7 +38,7 @@ export default function TemplatesPage() {
 
   const close = () => {
     setOpen(null)
-    setStarter(false)
+    setStarter(null)
   }
 
   return (
@@ -52,10 +53,11 @@ export default function TemplatesPage() {
 
       {open === 'new' && (
         <TemplateEditor
-          key={starter ? 'starter' : 'blank'}
-          initial={starter ? STARTER : NEW_TEMPLATE}
+          key={starter?.name ?? 'blank'}
+          initial={starter ? toDraft(starter) : NEW_TEMPLATE}
           submitLabel="Criar modelo"
-          onUseStarter={starter ? undefined : () => setStarter(true)}
+          starters={STARTER_TEMPLATES}
+          onUseStarter={setStarter}
           onCancel={close}
           onSubmit={async (draft) => {
             const result = await templates.create(draft)

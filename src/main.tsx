@@ -7,6 +7,7 @@ import { readConfig } from './app/config'
 import { AuthProvider } from '@/features/access-control'
 import { BoardsProvider } from '@/features/boards'
 import { ClientsProvider } from '@/features/clients'
+import { CompanyProvider } from '@/features/company'
 import { ContractsProvider } from '@/features/contracts'
 import { ProposalsProvider } from '@/features/proposals'
 import './shared/ui' // tokens e estilos do design system (provisório)
@@ -38,7 +39,9 @@ if (!configResult.ok) {
             <ClientsProvider services={services.clients}>
               <ProposalsProvider services={services.proposals}>
                 <ContractsProvider services={services.contracts}>
-                  <App contactUrl={configResult.config.contactUrl} />
+                  <CompanyProvider services={services.company}>
+                    <App contactUrl={configResult.config.contactUrl} />
+                  </CompanyProvider>
                 </ContractsProvider>
               </ProposalsProvider>
             </ClientsProvider>

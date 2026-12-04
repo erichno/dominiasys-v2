@@ -24,6 +24,17 @@ export interface ClientDraft {
   readonly city: string
   /** UF em maiúsculas (ou vazio). */
   readonly state: string
+  /** Endereço completo (o contrato precisa dele). */
+  readonly street: string
+  readonly streetNumber: string
+  readonly complement: string
+  readonly district: string
+  /** CEP, só dígitos (8) ou vazio. */
+  readonly zip: string
+  /** Representante legal (quem assina pela empresa). CPF só dígitos. */
+  readonly repName: string
+  readonly repDocument: string
+  readonly repRole: string
   readonly notes: string
 }
 
@@ -44,6 +55,14 @@ export const EMPTY_CLIENT_DRAFT: ClientDraft = {
   stage: 'lead',
   city: '',
   state: '',
+  street: '',
+  streetNumber: '',
+  complement: '',
+  district: '',
+  zip: '',
+  repName: '',
+  repDocument: '',
+  repRole: '',
   notes: '',
 }
 
@@ -78,5 +97,13 @@ export const toDraft = (client: Client): ClientDraft => ({
   stage: client.stage,
   city: client.city,
   state: client.state,
+  street: client.street,
+  streetNumber: client.streetNumber,
+  complement: client.complement,
+  district: client.district,
+  zip: client.zip,
+  repName: client.repName,
+  repDocument: client.repDocument,
+  repRole: client.repRole,
   notes: client.notes,
 })

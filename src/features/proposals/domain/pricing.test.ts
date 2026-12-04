@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupByLine, itemTotalCents, proposalTotals } from './pricing'
+import { groupByLine, itemTotalCents, proposalTotals, splitPlans } from './pricing'
 import { item } from '../testing/fakes'
 
 describe('pricing', () => {
@@ -40,5 +40,27 @@ describe('pricing', () => {
       ['solutions', ['A', 'C']],
       ['consulting', ['B']],
     ])
+  })
+
+  it('planos alternativos só entram na soma quando um é escolhido', () => {
+    const items = [
+      item({ billing: 'unico', unitCents: 100000 }),
+      item({ billing: 'mensal', unitCents: 60000, alternative: true }),
+      item({ billing: 'mensal', unitCents: 90000, alternative: true }),
+    ]
+    expect(proposalTotals(items, 0)).toMatchObject({ upfrontCents: 100000, monthlyCents: 0 })
+    expect(proposalTotals(items, 0, 2)).toMatchObject({ upfrontCents: 100000, monthlyCents: 90000 })
+    // escolher uma posição que não é plano não soma nada a mais
+    expect(proposalTotals(items, 0, 0)).toMatchObject({ monthlyCents: 0 })
+  })
+
+  it('separa itens fixos e planos, guardando a posição de cada um', () => {
+    const items = [item({ title: 'A' }), item({ title: 'B', alternative: true }), item({ title: 'C' })]
+    const { fixed, plans } = splitPlans(items)
+    expect(fixed.map((e) => [e.item.title, e.index])).toEqual([
+      ['A', 0],
+      ['C', 2],
+    ])
+    expect(plans.map((e) => [e.item.title, e.index])).toEqual([['B', 1]])
   })
 })

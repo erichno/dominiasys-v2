@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   checkSendable,
   parseCancelReason,
+  parseMilestones,
+  parseParams,
+  parsePaymentPlan,
   parseContractDraft,
   parseSignature,
   parseTemplateDraft,
@@ -79,5 +82,33 @@ describe('envio, assinatura e cancelamento', () => {
   it('cancelamento exige motivo', () => {
     expect(parseCancelReason(' ')).toMatchObject({ ok: false })
     expect(parseCancelReason(' Cliente desistiu ')).toEqual({ ok: true, value: 'Cliente desistiu' })
+  })
+})
+
+describe('marcos, parcelas e parâmetros', () => {
+  it('ignora marco totalmente em branco e exige nome nos demais', () => {
+    expect(
+      parseMilestones([
+        { name: ' ', description: '', delivery: '' },
+        { name: ' Fundação ', description: 'x', delivery: 'y' },
+      ]),
+    ).toEqual({ ok: true, value: [{ name: 'Fundação', description: 'x', delivery: 'y' }] })
+    expect(parseMilestones([{ name: '', description: 'sem nome', delivery: '' }])).toMatchObject({
+      ok: false,
+      error: { message: 'Informe o nome do marco 1.' },
+    })
+  })
+
+  it('confere o plano de pagamento', () => {
+    expect(parsePaymentPlan({ installments: 5, firstDueOn: '2026-11-20' }).ok).toBe(true)
+    expect(parsePaymentPlan({ installments: 0, firstDueOn: '2026-11-20' }).ok).toBe(false)
+    expect(parsePaymentPlan({ installments: 2.5, firstDueOn: '2026-11-20' }).ok).toBe(false)
+    expect(parsePaymentPlan({ installments: 5, firstDueOn: '' }).ok).toBe(false)
+    expect(parsePaymentPlan({ installments: 5, firstDueOn: '2026-02-30' }).ok).toBe(false)
+  })
+
+  it('aceita parâmetros curtos e recusa texto enorme', () => {
+    expect(parseParams({ a: ' x ' })).toEqual({ ok: true, value: { a: 'x' } })
+    expect(parseParams({ a: 'x'.repeat(1001) }).ok).toBe(false)
   })
 })

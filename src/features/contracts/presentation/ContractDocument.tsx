@@ -1,27 +1,11 @@
 import { formatContractNumber, type Contract } from '../domain/contract'
-import { parseBlocks, PLACEHOLDER_PATTERN } from '../domain/variables'
 import { formatIsoDate } from '@/shared/kernel/money'
-import { Paper } from '@/shared/ui'
+import { Paper, RichText } from '@/shared/ui'
 
-/** Texto com os `[preencher: …]` em destaque, para não passarem despercebidos na revisão. */
-function Highlighted({ text }: { text: string }) {
-  const parts = text.split(new RegExp(`(${PLACEHOLDER_PATTERN.source})`, 'g'))
-  return (
-    <>
-      {parts.map((part, index) =>
-        index % 2 === 1 ? (
-          <mark key={index} className="ct-pending">
-            {part}
-          </mark>
-        ) : (
-          part
-        ),
-      )}
-    </>
-  )
-}
-
-/** O contrato como documento: o que se revisa, imprime e salva em PDF. */
+/**
+ * O contrato como documento: o que se revisa, imprime e salva em PDF. As assinaturas fazem parte do texto do
+ * modelo; aqui só se acrescenta o carimbo quando o contrato já foi assinado.
+ */
 export function ContractDocument({ contract, clientName }: { contract: Contract; clientName: string }) {
   return (
     <Paper className="ct-doc" aria-label={`Contrato ${formatContractNumber(contract.number)}`}>
@@ -30,44 +14,14 @@ export function ContractDocument({ contract, clientName }: { contract: Contract;
         <h1>{contract.title}</h1>
       </header>
 
-      {parseBlocks(contract.body).map((block, index) => {
-        if (block.type === 'heading') return <h2 key={index}>{block.text}</h2>
-        if (block.type === 'list')
-          return (
-            <ul key={index}>
-              {block.items.map((item, i) => (
-                <li key={i}>
-                  <Highlighted text={item} />
-                </li>
-              ))}
-            </ul>
-          )
-        return (
-          <p key={index} className="ct-doc__text">
-            <Highlighted text={block.text} />
-          </p>
-        )
-      })}
+      <RichText text={contract.body} />
 
-      <section className="ct-doc__signatures" aria-label="Assinaturas">
-        {contract.status === 'assinado' ? (
-          <p>
-            Assinado por <strong>{contract.signedBy}</strong> ({clientName}) em{' '}
-            {formatIsoDate(contract.signedOn)}.
-          </p>
-        ) : (
-          <>
-            <div>
-              <span className="ct-doc__line" />
-              <p>DOMÍNIA</p>
-            </div>
-            <div>
-              <span className="ct-doc__line" />
-              <p>{clientName}</p>
-            </div>
-          </>
-        )}
-      </section>
+      {contract.status === 'assinado' && (
+        <p className="ct-doc__stamp">
+          Assinado por <strong>{contract.signedBy}</strong> ({clientName}) em{' '}
+          {formatIsoDate(contract.signedOn)}.
+        </p>
+      )}
     </Paper>
   )
 }

@@ -36,7 +36,8 @@ describe('proposals use cases', () => {
     await services.proposals.approve('prop-1', '  Aceita por e-mail ')
     await services.proposals.decline('prop-1', '')
     expect(proposals.calls).toEqual([
-      'setStatus:prop-1:aprovada:Aceita por e-mail',
+      'get:prop-1',
+      'approve:prop-1:Aceita por e-mail:-',
       'setStatus:prop-1:recusada:',
     ])
     expect(await services.proposals.approve('prop-1', 'x'.repeat(1001))).toMatchObject({ ok: false })

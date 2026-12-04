@@ -1,8 +1,21 @@
 // Adaptadores EM MEMÓRIA das portas — testa casos de uso e telas sem Supabase, sem rede e sem Docker.
 import { createProposalUseCases } from '../application/proposal-use-cases'
-import type { ClientDirectory, ProposalRepository } from '../application/ports'
+import { createTemplateUseCases } from '../application/template-use-cases'
+import type {
+  ClientDirectory,
+  ProposalRepository,
+  ProposalSources,
+  TemplateRepository,
+} from '../application/ports'
 import type { ProposalsServices } from '../application/services'
 import type { ClientOption, Proposal, ProposalDraft, ProposalItem, ProposalStatus } from '../domain/proposal'
+import type { ProposalTemplate, ProposalTemplateDraft } from '../domain/template'
+import {
+  clientFromJson,
+  companyFromJson,
+  type ClientSnapshot,
+  type CompanySnapshot,
+} from '@/shared/kernel/party-values'
 import { appError, err, ok, okVoid, type Result } from '@/shared/kernel/result'
 
 export const item = (overrides: Partial<ProposalItem> = {}): ProposalItem => ({
@@ -12,6 +25,7 @@ export const item = (overrides: Partial<ProposalItem> = {}): ProposalItem => ({
   description: '',
   quantity: 1,
   unitCents: 500000,
+  alternative: false,
   ...overrides,
 })
 
@@ -23,6 +37,7 @@ export const proposal = (overrides: Partial<Proposal> = {}): Proposal => ({
   summary: '',
   deliveryNotes: '',
   paymentTerms: '',
+  body: '',
   validUntil: '',
   discountCents: 0,
   items: [item()],
@@ -30,6 +45,7 @@ export const proposal = (overrides: Partial<Proposal> = {}): Proposal => ({
   sentAt: null,
   decidedAt: null,
   decisionNote: '',
+  chosenPosition: null,
   createdAt: '2026-12-01T10:00:00Z',
   ...overrides,
 })
@@ -80,8 +96,80 @@ export class InMemoryProposalRepository implements ProposalRepository {
     return this.record(`setStatus:${id}:${status}:${decisionNote}`)
   }
 
+  async approve(id: string, decisionNote: string, chosenPosition: number | null) {
+    return this.record(`approve:${id}:${decisionNote}:${chosenPosition ?? '-'}`)
+  }
+
   async remove(id: string) {
     return this.record(`remove:${id}`)
+  }
+}
+
+export const template = (overrides: Partial<ProposalTemplate> = {}): ProposalTemplate => ({
+  id: 'tpl-1',
+  name: 'Serviço recorrente',
+  description: '',
+  body: '# Condições\n\nPara {{cliente_nome}}.',
+  active: true,
+  updatedAt: '2026-12-01T10:00:00Z',
+  ...overrides,
+})
+
+export class InMemoryTemplateRepository implements TemplateRepository {
+  templates: ProposalTemplate[]
+  readonly calls: string[] = []
+  private sequence = 0
+
+  constructor(templates: ProposalTemplate[] = []) {
+    this.templates = templates
+  }
+
+  async list() {
+    return ok(this.templates)
+  }
+
+  async get(id: string): Promise<Result<ProposalTemplate>> {
+    const found = this.templates.find((t) => t.id === id)
+    return found ? ok(found) : err(appError('template-not-found', 'Modelo não encontrado.'))
+  }
+
+  async create(draft: ProposalTemplateDraft) {
+    this.calls.push(`create:${draft.name}`)
+    return ok(`tpl-new-${++this.sequence}`)
+  }
+
+  async update(id: string, draft: ProposalTemplateDraft) {
+    this.calls.push(`update:${id}:${draft.name}`)
+    return okVoid
+  }
+
+  async remove(id: string) {
+    this.calls.push(`remove:${id}`)
+    return okVoid
+  }
+}
+
+export const clientSnapshot = (overrides: Partial<Record<string, unknown>> = {}): ClientSnapshot =>
+  clientFromJson({ id: 'client-1', name: 'Acme Ltda', kind: 'empresa', ...overrides })
+
+export const companySnapshot = (overrides: Partial<Record<string, unknown>> = {}): CompanySnapshot =>
+  companyFromJson({ legal_name: 'Domínia Teste Ltda', ...overrides })
+
+export class InMemoryProposalSources implements ProposalSources {
+  client: ClientSnapshot
+  company: CompanySnapshot
+
+  constructor(client: ClientSnapshot = clientSnapshot(), company: CompanySnapshot = companySnapshot()) {
+    this.client = client
+    this.company = company
+  }
+
+  async clientSnapshot() {
+    return ok(this.client)
+  }
+
+  async companySnapshot() {
+    return ok(this.company)
   }
 }
 
@@ -97,13 +185,23 @@ export class InMemoryClientDirectory implements ClientDirectory {
   }
 }
 
-export function createFakeProposals(proposals?: Proposal[], clients?: ClientOption[]) {
+export function createFakeProposals(
+  proposals?: Proposal[],
+  clients?: ClientOption[],
+  templates?: ProposalTemplate[],
+  sources: InMemoryProposalSources = new InMemoryProposalSources(),
+) {
   const repository = new InMemoryProposalRepository(proposals)
+  const templateRepository = new InMemoryTemplateRepository(templates)
   const services: ProposalsServices = {
     proposals: createProposalUseCases({
       proposals: repository,
       clients: new InMemoryClientDirectory(clients),
+      templates: templateRepository,
+      sources,
+      today: () => '2026-12-04',
     }),
+    templates: createTemplateUseCases({ templates: templateRepository }),
   }
-  return { services, proposals: repository }
+  return { services, proposals: repository, templates: templateRepository, sources }
 }

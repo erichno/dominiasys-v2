@@ -7,6 +7,7 @@ import type {
   ContractTemplateDraft,
 } from '../domain/contract'
 import type { ClientSnapshot, ProposalOption, ProposalSnapshot } from '../domain/source'
+import type { CompanySnapshot } from '@/shared/kernel/party-values'
 import type { Result } from '@/shared/kernel/result'
 
 export interface NewContract extends ContractDraft {
@@ -49,4 +50,6 @@ export interface ContractSources {
   pendingProposals(): Promise<Result<ProposalOption[]>>
   proposal(id: string): Promise<Result<ProposalSnapshot>>
   client(id: string): Promise<Result<ClientSnapshot>>
+  /** Dados da Domínia (contratada): razão social, CNPJ, endereço, representante e PIX. */
+  company(): Promise<Result<CompanySnapshot>>
 }

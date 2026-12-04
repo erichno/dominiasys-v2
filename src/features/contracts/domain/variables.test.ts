@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { STARTER_TEMPLATE_BODY } from './starter-template'
+import { STARTER_TEMPLATES } from './starter-template'
 import { parseBlocks, pendingPlaceholders, renderTemplate, unknownVariables, variablesIn } from './variables'
 
 describe('renderTemplate', () => {
@@ -28,9 +28,12 @@ describe('renderTemplate', () => {
     expect(unknownVariables('{{a}} {{cliente_nome}}')).toEqual(['a'])
   })
 
-  it('o modelo de partida só usa variáveis do catálogo', () => {
-    expect(unknownVariables(STARTER_TEMPLATE_BODY)).toEqual([])
-  })
+  it.each(STARTER_TEMPLATES.map((starter) => [starter.name, starter.body] as const))(
+    'o modelo de partida “%s” só usa variáveis do catálogo',
+    (_name, body) => {
+      expect(unknownVariables(body)).toEqual([])
+    },
+  )
 })
 
 describe('parseBlocks', () => {

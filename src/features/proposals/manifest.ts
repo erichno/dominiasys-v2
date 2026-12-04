@@ -11,6 +11,7 @@ export const proposalsManifest = defineFeature({
   routes: [
     { path: 'propostas', component: lazy(() => import('./presentation/ProposalsPage')) },
     { path: 'propostas/nova', component: lazy(() => import('./presentation/ProposalPage')) },
+    { path: 'propostas/modelos', component: lazy(() => import('./presentation/TemplatesPage')) },
     { path: 'propostas/:id', component: lazy(() => import('./presentation/ProposalPage')) },
   ],
 })

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useProposals } from './proposals-context'
 import {
   BILLING_LABELS,
   BILLING_UNIT_LABELS,
@@ -11,7 +12,9 @@ import {
   type ProposalDraft,
 } from '../domain/proposal'
 import { itemTotalCents, proposalTotals } from '../domain/pricing'
+import type { ProposalTemplate } from '../domain/template'
 import { itemFromInput } from '../domain/validation'
+import { PARAMS, paramsUsedBy } from '../domain/variables'
 import { centsToInput, formatCents, parseMoneyToCents } from '@/shared/kernel/money'
 import { Alert, Button, Card, SelectField, TextAreaField, TextField } from '@/shared/ui'
 
@@ -24,6 +27,7 @@ interface ItemInput {
   description: string
   quantity: string
   unitPrice: string
+  alternative: boolean
 }
 
 let nextKey = 1
@@ -37,6 +41,7 @@ const blankItem = (): ItemInput => ({
   description: '',
   quantity: '1',
   unitPrice: '',
+  alternative: false,
 })
 
 const toInputs = (draft: ProposalDraft): ItemInput[] =>
@@ -48,6 +53,7 @@ const toInputs = (draft: ProposalDraft): ItemInput[] =>
     description: item.description,
     quantity: String(item.quantity).replace('.', ','),
     unitPrice: centsToInput(item.unitCents),
+    alternative: item.alternative,
   }))
 
 /** Total da linha para mostrar na tela; valor ainda inválido conta como 0 (a validação é ao salvar). */
@@ -123,11 +129,27 @@ function ItemRow({
           onChange={(event) => onChange({ unitPrice: event.target.value })}
         />
         <div className="ds-form-grid__wide">
+          <label className="ds-check">
+            <input
+              type="checkbox"
+              checked={row.alternative}
+              aria-label={`Plano alternativo (item ${index + 1})`}
+              onChange={(event) => onChange({ alternative: event.target.checked })}
+            />
+            Plano alternativo — o cliente escolhe um entre os alternativos (não entra na soma até a escolha)
+          </label>
+        </div>
+        <div className="ds-form-grid__wide">
           <TextAreaField
             label={`Descrição do item ${index + 1} (opcional)`}
             value={row.description}
-            rows={2}
+            rows={row.alternative ? 6 : 2}
             maxLength={2000}
+            hint={
+              row.alternative
+                ? 'Aceita “- ” para listas e **negrito**. Ex.: “Indicado para: …” e “Inclui:” seguido dos itens.'
+                : undefined
+            }
             onChange={(event) => onChange({ description: event.target.value })}
           />
         </div>
@@ -143,12 +165,15 @@ function ItemRow({
 export function ProposalEditor({
   initial,
   clients,
+  templates,
   onSubmit,
 }: {
   initial: ProposalDraft
   clients: readonly ClientOption[]
+  templates: readonly ProposalTemplate[]
   onSubmit: (draft: ProposalDraft, send: boolean) => Promise<string | null>
 }) {
+  const { proposals } = useProposals()
   const [draft, setDraft] = useState(initial)
   const [rows, setRows] = useState<ItemInput[]>(() => toInputs(initial))
   const [discount, setDiscount] = useState(() =>
@@ -157,7 +182,40 @@ export function ProposalEditor({
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState<'save' | 'send' | null>(null)
+  const [templateId, setTemplateId] = useState('')
+  const [params, setParams] = useState<Record<string, string>>(() =>
+    Object.fromEntries(PARAMS.map((param) => [param.key, param.defaultValue])),
+  )
+  const [applying, setApplying] = useState(false)
   const set = (patch: Partial<ProposalDraft>) => setDraft((current) => ({ ...current, ...patch }))
+
+  const activeTemplates = templates.filter((template) => template.active)
+  const chosenTemplate = activeTemplates.find((template) => template.id === templateId)
+  const usedParams = chosenTemplate ? paramsUsedBy(chosenTemplate.body) : []
+
+  async function applyTemplate() {
+    setError(null)
+    setNotice(null)
+    if (draft.body.trim() !== '' && !window.confirm('Substituir o texto atual da proposta pelo modelo?'))
+      return
+    setApplying(true)
+    const result = await proposals.applyTemplate({
+      templateId,
+      clientId: draft.clientId,
+      context: {
+        title: draft.title,
+        validUntil: draft.validUntil,
+        deliveryNotes: draft.deliveryNotes,
+        paymentTerms: draft.paymentTerms,
+      },
+      params,
+    })
+    setApplying(false)
+    if (result.ok) {
+      set({ body: result.value })
+      setNotice('Texto gerado do modelo. Revise e ajuste o que precisar.')
+    } else setError(result.error.message)
+  }
 
   const choices = clients.filter((client) => !client.archived || client.id === draft.clientId)
   const totals = useMemo(() => {
@@ -224,7 +282,7 @@ export function ProposalEditor({
           </div>
           <div className="ds-form-grid__wide">
             <TextAreaField
-              label="Escopo e contexto"
+              label="Objetivo e escopo"
               value={draft.summary}
               rows={5}
               maxLength={5000}
@@ -259,6 +317,65 @@ export function ProposalEditor({
       </Card>
 
       <Card className="pr-section">
+        <h2>Texto da proposta</h2>
+        <p className="ds-muted">
+          Condições gerais, limites do serviço, contratação… Parta de um modelo (preenchido com os dados do
+          cliente e da Domínia) ou escreva à mão.
+        </p>
+        {activeTemplates.length > 0 && (
+          <div className="ds-form-grid">
+            <SelectField
+              label="Modelo de texto"
+              value={templateId}
+              onChange={(event) => setTemplateId(event.target.value)}
+            >
+              <option value="">Escolha um modelo…</option>
+              {activeTemplates.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.name}
+                </option>
+              ))}
+            </SelectField>
+            {usedParams.map((param) => (
+              <TextField
+                key={param.key}
+                label={param.label}
+                value={params[param.key] ?? ''}
+                hint={param.hint}
+                inputMode={param.kind === 'money' ? 'decimal' : undefined}
+                onChange={(event) =>
+                  setParams((current) => ({ ...current, [param.key]: event.target.value }))
+                }
+              />
+            ))}
+          </div>
+        )}
+        {activeTemplates.length > 0 && (
+          <div>
+            <Button
+              variant="secondary"
+              onClick={() => void applyTemplate()}
+              disabled={templateId === '' || draft.clientId === ''}
+              loading={applying}
+            >
+              Gerar texto do modelo
+            </Button>
+            {templateId !== '' && draft.clientId === '' && (
+              <span className="ds-muted"> Escolha o cliente primeiro.</span>
+            )}
+          </div>
+        )}
+        <TextAreaField
+          label="Texto"
+          value={draft.body}
+          rows={14}
+          maxLength={100000}
+          hint="Linha com “# ” vira título de seção (numerada); “- ” vira item de lista; **negrito**. Trechos [preencher: …] bloqueiam o envio até serem resolvidos."
+          onChange={(event) => set({ body: event.target.value })}
+        />
+      </Card>
+
+      <Card className="pr-section">
         <h2>Condições</h2>
         <div className="ds-form-grid">
           <TextField
@@ -287,6 +404,12 @@ export function ProposalEditor({
             />
           </div>
         </div>
+        {rows.some((row) => row.alternative) && (
+          <p className="ds-muted">
+            Os planos alternativos não entram na soma abaixo: o cliente escolhe um e o valor passa a valer na
+            aprovação.
+          </p>
+        )}
         <dl className="pr-totals" aria-label="Resumo de valores">
           <div>
             <dt>Valor inicial</dt>

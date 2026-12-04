@@ -30,3 +30,7 @@ export function formatDocument(digits: string): string {
   if (digits.length === 11) return digits.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4')
   return digits
 }
+
+/** CEP só dígitos → "12242-100"; outro tamanho volta como está. */
+export const formatZip = (digits: string): string =>
+  digits.length === 8 ? digits.replace(/^(\d{5})(\d{3})$/, '$1-$2') : digits

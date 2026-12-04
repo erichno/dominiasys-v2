@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ContractTemplateDraft } from '../domain/contract'
+import type { StarterTemplate } from '../domain/starter-template'
 import { VARIABLES } from '../domain/variables'
 import { Alert, Button, Card, TextAreaField, TextField } from '@/shared/ui'
 
@@ -11,13 +12,16 @@ export function TemplateEditor({
   submitLabel,
   onSubmit,
   onCancel,
+  starters = [],
   onUseStarter,
 }: {
   initial: ContractTemplateDraft
   submitLabel: string
   onSubmit: (draft: ContractTemplateDraft) => Promise<string | null>
   onCancel: () => void
-  onUseStarter?: () => void
+  /** Textos prontos oferecidos enquanto o modelo está em branco. */
+  starters?: readonly StarterTemplate[]
+  onUseStarter?: (starter: StarterTemplate) => void
 }) {
   const [draft, setDraft] = useState(initial)
   const [cursor, setCursor] = useState(initial.body.length)
@@ -91,20 +95,27 @@ export function TemplateEditor({
         label="Texto do modelo"
         value={draft.body}
         rows={22}
-        hint="Linha com “# ” vira título de cláusula; “- ” vira item de lista. Use [preencher: …] onde o dado for manual."
+        hint="“# ” vira título de cláusula; “- ” vira lista; **negrito**; “---” quebra a página. Use [preencher: …] onde o dado for manual."
         onChange={(e) => {
           set({ body: e.target.value })
           setCursor(e.target.selectionStart)
         }}
         onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
       />
+      {onUseStarter && starters.length > 0 && draft.body.trim() === '' && (
+        <div className="ct-starters" aria-label="Textos prontos">
+          <p className="ds-muted">Ou parta de um texto pronto (revise com o jurídico):</p>
+          <div className="ds-actions">
+            {starters.map((starter) => (
+              <Button key={starter.name} variant="ghost" onClick={() => onUseStarter(starter)}>
+                {starter.name}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
       {error && <Alert tone="danger">{error}</Alert>}
       <div className="ds-actions ds-actions--end">
-        {onUseStarter && draft.body.trim() === '' && (
-          <Button variant="ghost" onClick={onUseStarter}>
-            Partir do modelo pronto
-          </Button>
-        )}
         <Button variant="ghost" onClick={onCancel} disabled={saving}>
           Cancelar
         </Button>

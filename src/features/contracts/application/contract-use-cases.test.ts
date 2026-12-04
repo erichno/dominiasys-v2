@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { STARTER_TEMPLATE_BODY } from '../domain/starter-template'
-import { clientSnapshot, contract, createFakeContracts, proposalSnapshot, template } from '../testing/fakes'
+import { DEVELOPMENT_CONTRACT, MAINTENANCE_CONTRACT } from '../domain/starter-template'
+import {
+  clientSnapshot,
+  companySnapshot,
+  contract,
+  createFakeContracts,
+  proposalSnapshot,
+  template,
+} from '../testing/fakes'
 
 const request = {
   origin: { kind: 'proposal', proposalId: 'prop-1' } as const,
@@ -43,19 +50,64 @@ describe('contracts use cases', () => {
     })
   })
 
-  it('o modelo de partida gera um contrato completo, com pendências só nos dados da Domínia', async () => {
+  it('o contrato de desenvolvimento sai completo com parâmetros, marcos e parcelas', async () => {
     const { services, contracts } = createFakeContracts({
-      templates: [template({ body: STARTER_TEMPLATE_BODY })],
+      templates: [template({ body: DEVELOPMENT_CONTRACT.body })],
+      company: companySnapshot(),
+    })
+    const result = await services.contracts.create({
+      ...request,
+      params: {
+        param_modalidade: 'Cenário B',
+        param_horas_estimadas: '120',
+        param_prazo_execucao: '5 (cinco) meses',
+        param_hora_adicional: '150,00',
+        param_foro: 'Campinas',
+      },
+      milestones: [
+        { name: 'Fundação', description: 'Base da plataforma', delivery: 'Ambiente publicado' },
+        { name: 'Entrega final', description: 'Ajustes', delivery: 'Sistema em produção' },
+      ],
+      payment: { installments: 3, firstDueOn: '2027-02-10' },
+    })
+    expect(result.ok).toBe(true)
+    const body = contracts.created[0]?.body ?? ''
+    expect(body).toContain('Acme Ltda')
+    expect(body).toContain('M1')
+    expect(body).toContain('Fundação')
+    expect(body).toContain('120 (cento e vinte)')
+    expect(body).toContain('R$ 150,00')
+    expect(body).toContain('10/02/2027')
+    expect(body).toContain('4 de dezembro de 2026')
+    expect(body).not.toMatch(/\{\{/)
+    expect(body.match(/\[preencher: [^\]]+\]/g) ?? []).toEqual([])
+  })
+
+  it('o contrato de manutenção usa só os dados que tem e marca o que falta', async () => {
+    const { services, contracts } = createFakeContracts({
+      templates: [template({ body: MAINTENANCE_CONTRACT.body })],
     })
     await services.contracts.create(request)
     const body = contracts.created[0]?.body ?? ''
-    expect(body).toContain('Acme Ltda, inscrita no CNPJ 11.222.333/0001-81')
-    expect(body).toContain('- Desenvolvimento: 1 × R$ 5.000,00 = R$ 5.000,00')
-    expect(body).toContain('4 de dezembro de 2026')
-    expect(body.match(/\[preencher: [^\]]+\]/g)).toEqual([
-      '[preencher: razão social, CNPJ e endereço da Domínia]',
-      '[preencher: cidade do foro]',
-    ])
+    expect(body).toContain('Acme Ltda')
+    expect(body).toMatch(/\[preencher: [^\]]+\]/)
+  })
+
+  it('parcelas pedem um valor total; valor avulso negativo é recusado', async () => {
+    const { services, contracts } = createFakeContracts({
+      templates: [template({ body: 'Total {{proposta_valor_total}}' })],
+    })
+    const avulso = { ...request, origin: { kind: 'client', clientId: 'client-1' } as const }
+    expect(
+      await services.contracts.create({ ...avulso, payment: { installments: 2, firstDueOn: '2027-02-10' } }),
+    ).toMatchObject({ error: { code: 'payment-no-value' } })
+    expect(await services.contracts.create({ ...avulso, manualTotalCents: -1 })).toMatchObject({
+      error: { code: 'value-invalid' },
+    })
+    expect(await services.contracts.create({ ...avulso, manualTotalCents: 100000 })).toMatchObject({
+      ok: true,
+    })
+    expect(contracts.created[0]?.body).toBe('Total R$ 1.000,00')
   })
 
   it('não gera com modelo desativado, proposta ou modelo inexistentes', async () => {

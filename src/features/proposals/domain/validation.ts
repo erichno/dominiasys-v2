@@ -1,7 +1,10 @@
 import { itemTotalCents, proposalTotals } from './pricing'
 import type { ProposalDraft, ProposalItem } from './proposal'
 import { BILLINGS, BUSINESS_LINES } from './proposal'
+import type { ProposalTemplateDraft } from './template'
+import { unknownVariables } from './variables'
 import { parseMoneyToCents } from '@/shared/kernel/money'
+import { pendingPlaceholders } from '@/shared/kernel/template'
 import { appError, err, ok, type Result } from '@/shared/kernel/result'
 
 /** O banco guarda valores em integer: até R$ 20 milhões por item e de desconto. */
@@ -45,6 +48,7 @@ export function parseItem(item: ProposalItem, position: number): Result<Proposal
     description: description.value,
     quantity: Math.round(item.quantity * 100) / 100,
     unitCents: item.unitCents,
+    alternative: item.alternative === true,
   })
 }
 
@@ -55,6 +59,8 @@ export function parseProposalDraft(draft: ProposalDraft): Result<ProposalDraft> 
   if (!title.ok) return title
   const summary = text(draft.summary, 'o resumo', 5000)
   if (!summary.ok) return summary
+  const body = text(draft.body, 'o texto da proposta', 100000)
+  if (!body.ok) return body
   const delivery = text(draft.deliveryNotes, 'o prazo de entrega', 1000)
   if (!delivery.ok) return delivery
   const payment = text(draft.paymentTerms, 'as condições de pagamento', 2000)
@@ -80,6 +86,7 @@ export function parseProposalDraft(draft: ProposalDraft): Result<ProposalDraft> 
     summary: summary.value,
     deliveryNotes: delivery.value,
     paymentTerms: payment.value,
+    body: body.value,
     validUntil: draft.validUntil,
     discountCents: draft.discountCents,
     items,
@@ -92,6 +99,14 @@ export function checkSendable(draft: ProposalDraft): Result<void> {
     return err(appError('no-items', 'Inclua ao menos um item antes de enviar a proposta.'))
   if (draft.items.every((item) => itemTotalCents(item) === 0))
     return err(appError('no-value', 'Informe o valor de pelo menos um item antes de enviar.'))
+  const pending = pendingPlaceholders(`${draft.summary}\n${draft.body}`)
+  if (pending.length > 0)
+    return err(
+      appError(
+        'pending-fields',
+        `Ainda há campos para preencher no texto: ${pending.slice(0, 3).join(', ')}${pending.length > 3 ? '…' : ''}`,
+      ),
+    )
   return ok(undefined)
 }
 
@@ -103,6 +118,7 @@ export function itemFromInput(input: {
   description: string
   quantity: string
   unitPrice: string
+  alternative?: boolean
 }): Result<ProposalItem> {
   const quantity = Number(input.quantity.trim().replace(',', '.'))
   const unitCents = parseMoneyToCents(input.unitPrice)
@@ -114,5 +130,24 @@ export function itemFromInput(input: {
     description: input.description,
     quantity,
     unitCents,
+    alternative: input.alternative === true,
   })
+}
+
+export function parseTemplateDraft(draft: ProposalTemplateDraft): Result<ProposalTemplateDraft> {
+  const name = text(draft.name, 'o nome do modelo', 120, true)
+  if (!name.ok) return name
+  const description = text(draft.description, 'a descrição', 500)
+  if (!description.ok) return description
+  const body = text(draft.body, 'o texto do modelo', 100000, true)
+  if (!body.ok) return body
+  const unknown = unknownVariables(body.value)
+  if (unknown.length > 0)
+    return err(
+      appError(
+        'unknown-variable',
+        `Variável desconhecida no texto: ${unknown.map((key) => `{{${key}}}`).join(', ')}.`,
+      ),
+    )
+  return ok({ name: name.value, description: description.value, body: body.value, active: draft.active })
 }
