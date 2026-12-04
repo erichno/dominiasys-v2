@@ -136,6 +136,11 @@
   align-items: center;
   gap: 0.5rem;
 }
+.ai-test__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
 .ai-test__ok {
   color: var(--color-success);
 }

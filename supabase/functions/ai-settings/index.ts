@@ -4,6 +4,7 @@
 // POST { action: 'refresh', provider }           → busca de novo os modelos que a chave libera
 // POST { action: 'disconnect', provider }        → apaga a chave e o catálogo do provedor
 // POST { action: 'test', provider, modelId }     → pergunta curta ao modelo, para confirmar que responde
+//      (+ withImage: true → manda uma imagem de teste, para confirmar que o modelo lê imagens)
 //
 // O resto (ler provedores/modelos, habilitar modelo, escolher o modelo de cada uso) o navegador faz direto
 // no banco, com RLS. A chave NUNCA volta para o navegador (só os 4 últimos caracteres).
@@ -17,7 +18,7 @@ import {
   providerAdapters,
   type AiProviderId,
 } from '../_shared/ai/index.ts'
-import { parseCommand, TEST_REQUEST } from './rules.ts'
+import { parseCommand, TEST_IMAGE_REQUEST, TEST_REQUEST } from './rules.ts'
 
 type Json = (body: unknown, status?: number) => Response
 
@@ -56,7 +57,7 @@ Deno.serve(async (req) => {
         const answer = await createAi(auth.admin).completeWith(
           command.model,
           { purpose: 'central_ia.teste', actorId: auth.userId },
-          TEST_REQUEST,
+          command.withImage ? TEST_IMAGE_REQUEST : TEST_REQUEST,
         )
         return json({ reply: answer.text.slice(0, 120), durationMs: Date.now() - started })
       }

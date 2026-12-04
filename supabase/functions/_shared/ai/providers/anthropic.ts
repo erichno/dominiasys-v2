@@ -40,7 +40,21 @@ export function anthropic(http: HttpTransport, baseUrl = 'https://api.anthropic.
           model,
           max_tokens: request.maxTokens,
           system: request.system,
-          messages: [{ role: 'user', content: request.user }],
+          messages: [
+            {
+              role: 'user',
+              // Com imagens, a Anthropic recomenda as imagens antes do texto.
+              content: request.images?.length
+                ? [
+                    ...request.images.map((image) => ({
+                      type: 'image',
+                      source: { type: 'base64', media_type: image.mime, data: image.data },
+                    })),
+                    { type: 'text', text: request.user },
+                  ]
+                : request.user,
+            },
+          ],
         },
       })
       if (!response.ok) throw explainFailure(response.status, response.body, apiKey)

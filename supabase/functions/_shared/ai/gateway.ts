@@ -4,6 +4,7 @@
 import { budgetRefusal, estimateCost, estimateTranscriptionCost, type CostEstimate } from './billing.ts'
 import {
   AiError,
+  checkImages,
   DEFAULT_MAX_TOKENS,
   DEFAULT_TIMEOUT_MS,
   isPurposeKey,
@@ -57,6 +58,12 @@ const NO_TRANSCRIBER = new AiError(
   409,
 )
 
+/** Pedido com imagem recusado: o motivo mais comum é o modelo não ler imagens. */
+const withVisionHint = (error: unknown) =>
+  error instanceof AiError && error.status === 400
+    ? new AiError(`${error.message} Se o modelo não lê imagens, escolha outro na Central de IA.`, 400)
+    : error
+
 const asAiError = (error: unknown) =>
   error instanceof AiError ? error : new AiError('Falha inesperada ao falar com o provedor de IA.', 502)
 
@@ -106,6 +113,8 @@ export function createAiGateway({ config, providers, usage, now = Date.now }: Ai
 
   async function run(model: ModelRef, context: AiCallContext, request: CompletionRequest) {
     if (!request.user.trim()) throw new AiError('O pedido para a IA está vazio.', 400)
+    const badImages = checkImages(request.images)
+    if (badImages) throw badImages
     const system = resolveSystemPrompt(await config.promptFor(context.purpose), request.system)
     if (system instanceof AiError) throw system
     const apiKey = await config.apiKey(model.provider)
@@ -116,12 +125,16 @@ export function createAiGateway({ config, providers, usage, now = Date.now }: Ai
       'texto',
       model,
       async () => {
-        const answer = await providers[model.provider].complete(apiKey, model.modelId, {
-          ...request,
-          system,
-          maxTokens: request.maxTokens ?? DEFAULT_MAX_TOKENS,
-          timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-        })
+        const answer = await providers[model.provider]
+          .complete(apiKey, model.modelId, {
+            ...request,
+            system,
+            maxTokens: request.maxTokens ?? DEFAULT_MAX_TOKENS,
+            timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+          })
+          .catch((error: unknown) => {
+            throw request.images?.length ? withVisionHint(error) : error
+          })
         return { value: { text: answer.text, model, usage: answer.usage }, usage: answer.usage }
       },
       async (tokens, used) => estimateCost(await config.priceFor(used), tokens),

@@ -72,7 +72,18 @@ export function openAiCompatible(http: HttpTransport, options: OpenAiCompatibleO
           model,
           messages: [
             { role: 'system', content: request.system },
-            { role: 'user', content: request.user },
+            {
+              role: 'user',
+              content: request.images?.length
+                ? [
+                    { type: 'text', text: request.user },
+                    ...request.images.map((image) => ({
+                      type: 'image_url',
+                      image_url: { url: `data:${image.mime};base64,${image.data}` },
+                    })),
+                  ]
+                : request.user,
+            },
           ],
           [tokenParam]: request.maxTokens,
         },

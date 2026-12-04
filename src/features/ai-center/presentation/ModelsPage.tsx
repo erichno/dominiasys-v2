@@ -51,7 +51,7 @@ export default function ModelsPage() {
                     }),
                   )
                 }
-                onTest={(ref) => useCases.test(ref)}
+                onTest={(ref, options) => useCases.test(ref, options)}
               />
             </section>
 

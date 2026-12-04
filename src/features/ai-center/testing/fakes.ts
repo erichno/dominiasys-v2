@@ -16,6 +16,7 @@ import type {
   AiTranscriptionGateway,
   CatalogSync,
   ModelTest,
+  ModelTestOptions,
   Transcript,
 } from '../application/ports'
 import type { AiCenterServices } from '../application/services'
@@ -254,9 +255,9 @@ export class InMemoryAiCenter implements AiCenterRepository, AiCredentialsGatewa
     return r
   }
 
-  async test(ref: ModelRef): Promise<Result<ModelTest>> {
-    const r = this.record(`test:${ref.modelId}`)
-    return r.ok ? ok({ reply: 'OK', durationMs: 321 }) : r
+  async test(ref: ModelRef, options: ModelTestOptions = {}): Promise<Result<ModelTest>> {
+    const r = this.record(`test${options.withImage ? '-image' : ''}:${ref.modelId}`)
+    return r.ok ? ok({ reply: options.withImage ? 'Vermelho' : 'OK', durationMs: 321 }) : r
   }
 
   async isAvailable(purpose: string) {

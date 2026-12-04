@@ -4,6 +4,7 @@ import type {
   AiTranscriptionGateway,
   CatalogSync,
   ModelTest,
+  ModelTestOptions,
   Transcript,
 } from '../application/ports'
 import type { ModelRef } from '../domain/ai-center'
@@ -42,8 +43,13 @@ export class SupabaseAiCredentialsGateway implements AiCredentialsGateway {
     return result.ok ? okVoid : result
   }
 
-  test(ref: ModelRef) {
-    return this.call<ModelTest>({ action: 'test', provider: ref.provider, modelId: ref.modelId })
+  test(ref: ModelRef, options: ModelTestOptions = {}) {
+    return this.call<ModelTest>({
+      action: 'test',
+      provider: ref.provider,
+      modelId: ref.modelId,
+      withImage: options.withImage === true,
+    })
   }
 }
 

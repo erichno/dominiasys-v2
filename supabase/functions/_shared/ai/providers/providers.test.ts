@@ -1,6 +1,6 @@
-import { AiError, normalizeModels, parseApiKey, redact } from '../domain.ts'
+import { AiError, base64Bytes, checkImages, normalizeModels, parseApiKey, redact } from '../domain.ts'
 import type { HttpRequest, HttpResponse, HttpTransport } from '../ports.ts'
-import { createFetchTransport, explainFailure } from './http.ts'
+import { createFetchTransport, explainFailure, pick } from './http.ts'
 import { createProviderAdapters } from './index.ts'
 
 /** Transporte falso: responde por trecho da URL e guarda o que foi pedido. */
@@ -152,6 +152,54 @@ describe('Gemini', () => {
   })
 })
 
+describe('imagens no pedido (visão)', () => {
+  const IMG = { mime: 'image/jpeg' as const, data: 'QUJD' }
+  const WITH_IMAGES = { ...REQUEST, images: [IMG, { mime: 'image/png' as const, data: 'REVG' }] }
+  const reply = {
+    '/v1/messages': ok({ content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn' }),
+    '/chat/completions': ok({ choices: [{ message: { content: 'ok' } }] }),
+    ':generateContent': ok({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }),
+  }
+
+  it('cada provedor recebe as imagens no próprio formato, na ordem', async () => {
+    const { http, calls } = transport(reply)
+    const adapters = createProviderAdapters(http)
+    await adapters.anthropic.complete('k', 'claude', WITH_IMAGES)
+    await adapters.openai.complete('k', 'gpt', WITH_IMAGES)
+    await adapters.gemini.complete('k', 'gemini', WITH_IMAGES)
+
+    // Anthropic: imagens antes do texto.
+    expect(pick(calls[0]?.request.body, 'messages', 0, 'content')).toEqual([
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'QUJD' } },
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'REVG' } },
+      { type: 'text', text: 'U' },
+    ])
+    // OpenAI (e Groq/NVIDIA): data URL em partes image_url.
+    expect(pick(calls[1]?.request.body, 'messages', 1, 'content')).toEqual([
+      { type: 'text', text: 'U' },
+      { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,QUJD' } },
+      { type: 'image_url', image_url: { url: 'data:image/png;base64,REVG' } },
+    ])
+    // Gemini: inline_data depois do texto.
+    expect(pick(calls[2]?.request.body, 'contents', 0, 'parts')).toEqual([
+      { text: 'U' },
+      { inline_data: { mime_type: 'image/jpeg', data: 'QUJD' } },
+      { inline_data: { mime_type: 'image/png', data: 'REVG' } },
+    ])
+  })
+
+  it('pedido sem imagens continua só com texto', async () => {
+    const { http, calls } = transport(reply)
+    const adapters = createProviderAdapters(http)
+    await adapters.anthropic.complete('k', 'claude', REQUEST)
+    await adapters.openai.complete('k', 'gpt', { ...REQUEST, images: [] })
+    await adapters.gemini.complete('k', 'gemini', REQUEST)
+    expect(pick(calls[0]?.request.body, 'messages', 0, 'content')).toBe('U')
+    expect(pick(calls[1]?.request.body, 'messages', 1, 'content')).toBe('U')
+    expect(pick(calls[2]?.request.body, 'contents', 0, 'parts')).toEqual([{ text: 'U' }])
+  })
+})
+
 describe('transcrição', () => {
   const AUDIO = { audio: new Uint8Array([104, 105]), mime: 'audio/mpeg', language: 'pt', timeoutMs: 1000 }
 
@@ -251,5 +299,21 @@ describe('regras puras', () => {
     ).toEqual([{ id: 'a', label: 'a' }])
     expect(redact('chave sk-1 vazou sk-1', 'sk-1')).toBe('chave ••• vazou •••')
     expect(redact('nada', null)).toBe('nada')
+  })
+
+  it('imagens: formato, base64 inteiro, quantidade e tamanho', () => {
+    const png = { mime: 'image/png' as const, data: 'QUJD' }
+    expect(checkImages(undefined)).toBeNull()
+    expect(checkImages([png])).toBeNull()
+    expect(base64Bytes('QUJD')).toBe(3)
+    expect(base64Bytes('QUI=')).toBe(2)
+    expect(checkImages([{ mime: 'image/gif' as never, data: 'QUJD' }])?.message).toMatch(/JPG, PNG ou WebP/)
+    expect(checkImages([png, { ...png, data: 'QUJ' }])?.message).toBe(
+      'A imagem 2 não chegou inteira. Envie de novo.',
+    )
+    expect(checkImages([{ ...png, data: 'data:image/png;base64,QUJD' }])).toBeInstanceOf(AiError)
+    expect(checkImages(Array.from({ length: 7 }, () => png))?.message).toMatch(/no máximo 6/)
+    const big = { ...png, data: 'A'.repeat(Math.ceil((5 * 1024 * 1024) / 3) * 4 + 4) }
+    expect(checkImages([big])).toMatchObject({ status: 413 })
   })
 })

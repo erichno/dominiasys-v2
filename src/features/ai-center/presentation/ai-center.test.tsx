@@ -138,6 +138,19 @@ describe('Modelos', () => {
     await userEvent.click(within(row).getByRole('button', { name: 'Testar' }))
     expect(await within(row).findByText('Respondeu “OK” em 321 ms')).toBeInTheDocument()
   })
+
+  it('testa se o modelo lê imagens', async () => {
+    const fake = renderAt(
+      '/painel/ia/modelos',
+      sampleCenter({ assignments: [{ purpose: 'padrao', model: GPT_A }] }),
+    )
+    const row = (await screen.findByText('Padrão do sistema')).closest('tr') as HTMLElement
+    await userEvent.click(within(row).getByRole('button', { name: 'Testar imagem' }))
+    expect(
+      await within(row).findByText('Imagem: respondeu “Vermelho” em 321 ms (a imagem de teste é vermelha)'),
+    ).toBeInTheDocument()
+    expect(fake.server.calls).toContain('test-image:gpt-a')
+  })
 })
 
 describe('useAiAvailable (para toda a aplicação)', () => {

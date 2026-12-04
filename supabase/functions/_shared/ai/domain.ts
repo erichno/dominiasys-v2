@@ -32,6 +32,43 @@ export interface TokenUsage {
   readonly output: number
 }
 
+/** Formatos de imagem que os quatro protocolos aceitam. */
+export const AI_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const
+export type AiImageMime = (typeof AI_IMAGE_MIMES)[number]
+
+/** Imagem junto do pedido (modelos com visão), em base64 sem o prefixo `data:`. */
+export interface AiImage {
+  readonly mime: AiImageMime
+  readonly data: string
+}
+
+/** Teto por pedido: 6 imagens de até 5 MB cada (o limite mais baixo entre os provedores é o da Anthropic). */
+export const MAX_IMAGES = 6
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
+/** Tamanho em bytes do conteúdo de um base64 (sem decodificar). */
+export const base64Bytes = (data: string): number =>
+  Math.floor((data.length * 3) / 4) - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0)
+
+/** Confere as imagens do pedido; null = estão boas. */
+export function checkImages(images: readonly AiImage[] | undefined): AiError | null {
+  if (!images || images.length === 0) return null
+  if (images.length > MAX_IMAGES) return new AiError(`Envie no máximo ${MAX_IMAGES} imagens por pedido.`, 400)
+  for (const [index, image] of images.entries()) {
+    const which = images.length > 1 ? ` ${index + 1}` : ''
+    if (!(AI_IMAGE_MIMES as readonly string[]).includes(image.mime)) {
+      return new AiError(`A imagem${which} precisa ser JPG, PNG ou WebP.`, 400)
+    }
+    if (!image.data || image.data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(image.data)) {
+      return new AiError(`A imagem${which} não chegou inteira. Envie de novo.`, 400)
+    }
+    if (base64Bytes(image.data) > MAX_IMAGE_BYTES) {
+      return new AiError(`A imagem${which} passa de 5 MB. Reduza o tamanho e envie de novo.`, 413)
+    }
+  }
+  return null
+}
+
 export interface CompletionRequest {
   /**
    * Instruções fixas (papel, regras, formato). Opcional: o prompt do USO, editável na Central de IA
@@ -40,6 +77,11 @@ export interface CompletionRequest {
   readonly system?: string
   /** O pedido. */
   readonly user: string
+  /**
+   * Imagens para o modelo olhar (só modelos com visão). Vão na ordem da lista; cite-as no pedido como
+   * "Imagem 1", "Imagem 2"… Modelo sem visão recusa, e o erro volta explicado.
+   */
+  readonly images?: readonly AiImage[]
   /** Teto de tokens da resposta. */
   readonly maxTokens?: number
   /** Tempo máximo de espera, em ms. */
