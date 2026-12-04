@@ -1,0 +1,68 @@
+import type { BoardData } from '../domain/board-data'
+import type { Board, BoardDraft, BoardSummary } from '../domain/board'
+import type { Card, CardChanges, CardType } from '../domain/card'
+import type { CardActivity } from '../domain/activity'
+import type { ChecklistItem } from '../domain/checklist'
+import type { BoardColumn, ColumnSeed } from '../domain/column'
+import type { CardComment } from '../domain/comment'
+import type { BoardLabel } from '../domain/label'
+import type { Person } from '../domain/person'
+import type { Result } from '@/shared/kernel/result'
+
+/**
+ * Portas de saída (arquitetura hexagonal): o que a aplicação PRECISA do mundo externo. A infraestrutura
+ * (Supabase) as implementa; os testes usam implementações em memória (../testing/fakes.ts).
+ */
+
+export interface NewColumn {
+  readonly title: string
+  readonly color: string
+  readonly position: number
+}
+
+export interface BoardRepository {
+  listBoards(): Promise<Result<BoardSummary[]>>
+  loadBoard(id: string): Promise<Result<BoardData>>
+  /** Quem pode ser responsável de um card (quem tem acesso aos quadros). */
+  listPeople(): Promise<Result<Person[]>>
+  /** Cria o quadro já com as colunas iniciais; devolve o id. */
+  createBoard(draft: BoardDraft, columns: readonly ColumnSeed[]): Promise<Result<string>>
+  updateBoard(id: string, draft: BoardDraft): Promise<Result<Board>>
+  archiveBoard(id: string): Promise<Result<void>>
+  createColumn(boardId: string, column: NewColumn): Promise<Result<BoardColumn>>
+  updateColumn(
+    id: string,
+    changes: Partial<Pick<BoardColumn, 'title' | 'color' | 'isDone'>>,
+  ): Promise<Result<void>>
+  deleteColumn(id: string): Promise<Result<void>>
+  createLabel(boardId: string, name: string, color: string): Promise<Result<BoardLabel>>
+}
+
+export interface NewCard {
+  readonly boardId: string
+  readonly columnId: string
+  readonly title: string
+  readonly type: CardType
+  readonly parentId: string | null
+  readonly position: number
+}
+
+export interface CardRepository {
+  createCard(input: NewCard): Promise<Result<Card>>
+  updateCard(id: string, changes: CardChanges): Promise<Result<void>>
+  deleteCard(id: string): Promise<Result<void>>
+  setCardLabel(cardId: string, labelId: string, on: boolean): Promise<Result<void>>
+  addAssignees(cardId: string, personIds: readonly string[]): Promise<Result<void>>
+  removeAssignees(cardId: string, personIds: readonly string[]): Promise<Result<void>>
+
+  listChecklist(cardId: string): Promise<Result<ChecklistItem[]>>
+  addChecklistItem(cardId: string, title: string, position: number): Promise<Result<ChecklistItem>>
+  setChecklistItemDone(id: string, done: boolean): Promise<Result<void>>
+  deleteChecklistItem(id: string): Promise<Result<void>>
+
+  listComments(cardId: string): Promise<Result<CardComment[]>>
+  addComment(cardId: string, content: string): Promise<Result<CardComment>>
+  deleteComment(id: string): Promise<Result<void>>
+
+  listActivity(cardId: string): Promise<Result<CardActivity[]>>
+}

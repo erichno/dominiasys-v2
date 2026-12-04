@@ -1,4 +1,5 @@
 import { accessControlManifest } from '@/features/access-control'
+import { boardsManifest } from '@/features/boards'
 import { businessLineManifests } from '@/features/business-lines'
 import type { FeatureManifest } from '@/shared/kernel/feature-manifest'
 
@@ -7,4 +8,8 @@ import type { FeatureManifest } from '@/shared/kernel/feature-manifest'
  * Para incluir uma feature: crie o manifest dela e acrescente-o abaixo — e registre a permissão no
  * banco numa migration (`select public.register_feature(...)`), nunca reescrevendo as anteriores.
  */
-export const featureManifests: readonly FeatureManifest[] = [...businessLineManifests, accessControlManifest]
+export const featureManifests: readonly FeatureManifest[] = [
+  boardsManifest,
+  ...businessLineManifests,
+  accessControlManifest,
+]

@@ -5,6 +5,7 @@ import { App } from './app/App'
 import { composeServices } from './app/composition-root'
 import { readConfig } from './app/config'
 import { AuthProvider } from '@/features/access-control'
+import { BoardsProvider } from '@/features/boards'
 import './shared/ui' // tokens e estilos do design system (provisório)
 
 const container = document.getElementById('root')
@@ -30,7 +31,9 @@ if (!configResult.ok) {
     <StrictMode>
       <BrowserRouter>
         <AuthProvider services={services.accessControl}>
-          <App contactUrl={configResult.config.contactUrl} />
+          <BoardsProvider services={services.boards}>
+            <App contactUrl={configResult.config.contactUrl} />
+          </BoardsProvider>
         </AuthProvider>
       </BrowserRouter>
     </StrictMode>,

@@ -48,6 +48,10 @@ SUPERADMIN_PASSWORD=... npm run user:superadmin -- <email> [nome] --yes   # auto
 
 Para **produção**, defina `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` no terminal (nunca em `.env` do front nem no repositório). Fora do ambiente local o script mostra o destino e pede confirmação.
 
+## Quadros
+
+Menu **Trabalho → Quadros** (permissão `quadros`): quadros Kanban/Scrum com colunas editáveis, cards arrastáveis, tipos (tarefa, bug, melhoria, história com cards filhos), prioridade, prazo, vários responsáveis, rótulos, checklist, comentários e histórico, além de busca e filtros. Detalhes e decisões em [docs/arquitetura.md](docs/arquitetura.md#quadros-feature-boards).
+
 ## Supabase (produção)
 
 1. Crie o projeto (conta própria da Domínia — não reutilize o do `milenacavichi`).
@@ -95,6 +99,7 @@ O `check:architecture` impede importar `provisional` de qualquer outro lugar, en
 
 - **2FA (TOTP) obrigatório para superadmin/admin** — o reference tem `mfa_blocked()` em `perm_level`; não foi portado aqui.
 - Tela de leitura da trilha de auditoria (os dados já são gravados).
+- Quadros: compartilhar com colaboradores externos, importar pendências em lote, visão "Todos os cards", anexos e imagem de fundo (ver docs/arquitetura.md).
 - Substituir `provisional` pelo pacote do design system e o logo pelo vetorial.
 - Canais oficiais de contato: defina `VITE_CONTACT_URL` (o portfólio marca como pendente "inserir antes da distribuição comercial").
 - O bundle inicial (~150 kB gzip) inclui o cliente Supabase mesmo na página pública; se o desempenho da landing virar prioridade, carregue `AuthProvider`/composição sob demanda nas rotas não públicas.

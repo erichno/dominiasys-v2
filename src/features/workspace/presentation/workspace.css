@@ -120,7 +120,8 @@
 
 @media (max-width: 860px) {
   .workspace {
-    grid-template-columns: 1fr;
+    /* minmax(0, ...): a coluna pode ficar menor que o conteúdo (quadros e tabelas rolam por dentro). */
+    grid-template-columns: minmax(0, 1fr);
   }
   .workspace__sidebar {
     position: static;

@@ -199,6 +199,12 @@ a {
 .ds-input:disabled {
   opacity: 0.6;
 }
+.ds-textarea {
+  min-height: 96px;
+  padding: 0.6rem 0.9rem;
+  line-height: 1.5;
+  resize: vertical;
+}
 
 /* Alertas, selos, cartões --------------------------------------------------------------- */
 .ds-alert {
