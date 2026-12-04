@@ -1,4 +1,4 @@
-import { FunctionsHttpError } from '@supabase/supabase-js'
+import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js'
 import type { MemberChanges, NewMemberInput, TeamGateway } from '../application/ports'
 import { ACCESS_LEVEL_NAMES, type AccessLevelName } from '../domain/access-level'
 import { isRole, ROLES } from '../domain/role'
@@ -18,6 +18,10 @@ interface MemberDto {
 }
 
 const FALLBACK_ERROR = appError('team-request-failed', 'Não foi possível concluir. Tente novamente.')
+const UNREACHABLE_ERROR = appError(
+  'team-service-unreachable',
+  'Não foi possível falar com o serviço de usuários. Verifique se a função "users" está publicada e se este endereço consta em ALLOWED_ORIGINS.',
+)
 
 const toOverrides = (raw: Record<string, unknown> | null): PermissionOverrides =>
   Object.fromEntries(
@@ -44,6 +48,8 @@ async function readFunctionError(error: unknown): Promise<AppError> {
     const body = (await error.context.json().catch(() => null)) as { error?: unknown } | null
     if (typeof body?.error === 'string') return appError(`http-${error.context.status}`, body.error)
   }
+  // Sem resposta da função (bloqueio de CORS, função ausente ou fora do ar): não é erro da pessoa.
+  if (error instanceof FunctionsFetchError || error instanceof FunctionsRelayError) return UNREACHABLE_ERROR
   return FALLBACK_ERROR
 }
 
