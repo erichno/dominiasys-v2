@@ -51,7 +51,17 @@ export function gemini(
         headers: headers(apiKey),
         body: {
           systemInstruction: { parts: [{ text: request.system }] },
-          contents: [{ role: 'user', parts: [{ text: request.user }] }],
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: request.user },
+                ...(request.images ?? []).map((image) => ({
+                  inline_data: { mime_type: image.mime, data: image.data },
+                })),
+              ],
+            },
+          ],
           // Modelos com "raciocínio" gastam parte do limite pensando: dobra para sobrar texto.
           generationConfig: { maxOutputTokens: (request.maxTokens ?? 0) * 2 || undefined },
         },

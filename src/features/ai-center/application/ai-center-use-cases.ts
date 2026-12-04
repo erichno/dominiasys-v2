@@ -4,6 +4,7 @@ import type {
   AiCredentialsGateway,
   CatalogSync,
   ModelTest,
+  ModelTestOptions,
 } from './ports'
 import { DEFAULT_PURPOSE, type AiCenter, type ModelRef } from '../domain/ai-center'
 import { checkAssignable, checkDisable, parseApiKey } from '../domain/validation'
@@ -15,7 +16,8 @@ export interface AiCenterUseCases {
   connect(provider: string, rawApiKey: string): Promise<Result<CatalogSync>>
   refreshModels(provider: string): Promise<Result<CatalogSync>>
   disconnect(provider: string): Promise<Result<void>>
-  test(ref: ModelRef): Promise<Result<ModelTest>>
+  /** Pergunta curta ao modelo (com `withImage`, sobre uma imagem de teste). */
+  test(ref: ModelRef, options?: ModelTestOptions): Promise<Result<ModelTest>>
   setModelEnabled(center: AiCenter, ref: ModelRef, enabled: boolean): Promise<Result<void>>
   /** `null` = o uso volta ao padrão (o próprio padrão fica sem modelo, desligando a IA). */
   assign(center: AiCenter, purpose: string, ref: ModelRef | null): Promise<Result<void>>
@@ -37,7 +39,7 @@ export function createAiCenterUseCases(deps: {
 
     refreshModels: (provider) => credentials.refreshModels(provider),
     disconnect: (provider) => credentials.disconnect(provider),
-    test: (ref) => credentials.test(ref),
+    test: (ref, options) => credentials.test(ref, options),
 
     async setModelEnabled(center, ref, enabled) {
       if (!enabled) {

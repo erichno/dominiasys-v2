@@ -14,7 +14,7 @@ import {
   type AiPurpose,
   type ModelRef,
 } from '../domain/ai-center'
-import type { ModelTest } from '../application/ports'
+import type { ModelTest, ModelTestOptions } from '../application/ports'
 import type { Result } from '@/shared/kernel/result'
 import { Badge, Button, SelectField, Table } from '@/shared/ui'
 
@@ -22,7 +22,7 @@ interface PurposesTableProps {
   center: AiCenter
   busy: string | null
   onAssign: (purpose: AiPurpose, ref: ModelRef | null) => void
-  onTest: (ref: ModelRef) => Promise<Result<ModelTest>>
+  onTest: (ref: ModelRef, options?: ModelTestOptions) => Promise<Result<ModelTest>>
 }
 
 /** Opções do seletor: um grupo por provedor conectado, só com modelos habilitados. */
@@ -46,32 +46,53 @@ function ModelOptions({ center }: { center: AiCenter }) {
   )
 }
 
-function TestButton({ model, onTest }: { model: ModelRef; onTest: PurposesTableProps['onTest'] }) {
-  const [state, setState] = useState<
-    { status: 'idle' | 'testing' } | { status: 'done'; ok: boolean; text: string }
-  >({
-    status: 'idle',
-  })
+type TestState =
+  { status: 'idle' } | { status: 'testing'; image: boolean } | { status: 'done'; ok: boolean; text: string }
 
-  async function test() {
-    setState({ status: 'testing' })
-    const result = await onTest(model)
+/** "Testar" confirma que o modelo responde; "Testar imagem" confirma que ele também lê imagens. */
+function TestButton({ model, onTest }: { model: ModelRef; onTest: PurposesTableProps['onTest'] }) {
+  const [state, setState] = useState<TestState>({ status: 'idle' })
+
+  async function test(withImage: boolean) {
+    setState({ status: 'testing', image: withImage })
+    const result = await onTest(model, { withImage })
+    const took = result.ok ? ` em ${formatCount(result.value.durationMs)} ms` : ''
     setState(
       result.ok
         ? {
             status: 'done',
             ok: true,
-            text: `Respondeu “${result.value.reply}” em ${formatCount(result.value.durationMs)} ms`,
+            text: withImage
+              ? `Imagem: respondeu “${result.value.reply}”${took} (a imagem de teste é vermelha)`
+              : `Respondeu “${result.value.reply}”${took}`,
           }
         : { status: 'done', ok: false, text: result.error.message },
     )
   }
 
+  const testing = state.status === 'testing'
   return (
     <div className="ai-test">
-      <Button variant="ghost" size="sm" onClick={() => void test()} loading={state.status === 'testing'}>
-        Testar
-      </Button>
+      <div className="ai-test__buttons">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => void test(false)}
+          disabled={testing}
+          loading={testing && !state.image}
+        >
+          Testar
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => void test(true)}
+          disabled={testing}
+          loading={testing && state.image}
+        >
+          Testar imagem
+        </Button>
+      </div>
       {state.status === 'done' && (
         <span className={state.ok ? 'ai-test__ok' : 'ai-test__fail'} role="status">
           {state.text}

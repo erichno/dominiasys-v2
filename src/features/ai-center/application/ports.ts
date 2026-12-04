@@ -19,6 +19,11 @@ export interface CatalogSync {
   readonly droppedPurposes: readonly string[]
 }
 
+/** `withImage`: manda uma imagem de teste, para confirmar que o modelo lê imagens. */
+export interface ModelTestOptions {
+  readonly withImage?: boolean
+}
+
 export interface ModelTest {
   readonly reply: string
   readonly durationMs: number
@@ -29,7 +34,7 @@ export interface AiCredentialsGateway {
   connect(provider: string, apiKey: string): Promise<Result<CatalogSync>>
   refreshModels(provider: string): Promise<Result<CatalogSync>>
   disconnect(provider: string): Promise<Result<void>>
-  test(ref: ModelRef): Promise<Result<ModelTest>>
+  test(ref: ModelRef, options?: ModelTestOptions): Promise<Result<ModelTest>>
 }
 
 /** Porta de saída: qualquer pessoa do painel pergunta se a IA atende um uso (sem ver detalhes). */

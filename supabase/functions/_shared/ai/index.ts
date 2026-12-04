@@ -2,6 +2,7 @@
 //
 //   const ai = createAi(auth.admin)
 //   const { text } = await ai.complete({ purpose: 'propostas.resumo', actorId: auth.userId }, { user: textoDaProposta })
+//   const { text: leitura } = await ai.complete({ purpose, actorId }, { user: 'Leia a Imagem 1.', images: [{ mime: 'image/jpeg', data }] })
 //   const { text: fala } = await ai.transcribe({ purpose: 'reunioes.ata', actorId }, { audio, mime: 'audio/webm' })
 //
 // Quem chama escolhe só o USO (registrado com public.register_ai_purpose numa migration, com o prompt
@@ -21,7 +22,10 @@ import { SupabaseAiConfigStore, SupabaseUsageRecorder } from './supabase-store.t
 
 export {
   AiError,
+  AI_IMAGE_MIMES,
   AI_PROVIDER_IDS,
+  MAX_IMAGES,
+  MAX_IMAGE_BYTES,
   DEFAULT_PURPOSE,
   isAiProviderId,
   isPurposeKey,
@@ -31,6 +35,7 @@ export {
 export { budgetRefusal, estimateCost } from './billing.ts'
 export type {
   AiCallContext,
+  AiImage,
   AiProviderId,
   CompletionRequest,
   CompletionResult,

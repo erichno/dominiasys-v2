@@ -67,7 +67,7 @@ Decisões em [docs/arquitetura.md](docs/arquitetura.md#comercial-clientes-propos
 Menu **Administração → Central de IA** (permissão `ia`, exclusiva do superadmin), em cinco abas:
 
 - **Provedores e chaves**: cole a chave de API da Anthropic, OpenAI, Google Gemini, Groq ou NVIDIA. A chave é validada no provedor, guardada **cifrada no Supabase Vault** (o navegador só vê os 4 últimos caracteres) e os modelos de texto que ela libera viram o catálogo. Dá para atualizar o catálogo, trocar a chave, desconectar e testar a transcrição de áudio.
-- **Modelos**: escolha o **modelo padrão** e, se quiser, um modelo próprio para cada **uso** da IA no sistema; habilite/desabilite modelos do catálogo (com o preço de cada um); teste o modelo que responde por cada uso.
+- **Modelos**: escolha o **modelo padrão** e, se quiser, um modelo próprio para cada **uso** da IA no sistema; habilite/desabilite modelos do catálogo (com o preço de cada um); teste o modelo que responde por cada uso (**Testar**) e se ele lê imagens (**Testar imagem**).
 - **Prompts**: o prompt de sistema de cada uso, editável, com histórico (“usar este texto”) e “voltar ao padrão”. Vale na próxima chamada.
 - **Consumo**: gasto **estimado** de hoje, da semana, do mês e do mês passado (em US$ e R$), projeção do mês, quebra por uso e por modelo, extrato das chamadas e o **orçamento mensal** — só avisa (a partir de 80%) ou também **bloqueia** as chamadas ao atingir o limite.
 - **Preços**: tabela em US$ por 1 milhão de tokens, por prefixo do código do modelo. Os provedores não informam preço pela API: a tabela vem semeada (valores do projeto de referência, conferidos em 05/11/2026) e deve ser revisada na página de cada provedor. O custo mostrado é estimativa; a cobrança oficial é a fatura do provedor.
@@ -91,6 +91,11 @@ const ia = useAiAvailable('propostas.resumo')
 // 4. Fala → texto, de qualquer tela (Edge Function `ai-transcribe`)
 <DictationButton purpose="reunioes.ata" onText={(t) => setNotas((n) => `${n} ${t}`)} />
 const transcribe = useAiTranscription('reunioes.ata') // transcribe(audioBlob)
+
+// 5. Imagens para a IA olhar (prints, fotos de documentos): reduza no navegador…
+const image = await prepareImageForAi(file) // Result<{ mime, data }> — JPEG de até 1600px
+// …e repasse na sua Edge Function (leia o corpo com readJsonBody(req, IMAGE_BODY_BYTES))
+await ai.complete({ purpose, actorId }, { user: 'Liste os lançamentos da Imagem 1.', images: [image] })
 ```
 
 Uso sem modelo próprio cai no padrão; trocar modelo, prompt ou preço na Central vale na hora, sem mudar código. Toda chamada fica em `ai_usage_log` (com tokens e custo estimado); toda mudança de configuração, em `ai_audit_log`; toda mudança de prompt, em `ai_prompt_history`. Detalhes em [docs/arquitetura.md](docs/arquitetura.md#central-de-ia-feature-ai-center).

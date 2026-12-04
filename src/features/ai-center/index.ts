@@ -8,12 +8,18 @@
 //
 // Para transcrever fala: <DictationButton purpose="<feature>.<uso>" onText={…} /> ou
 // useAiTranscription('<feature>.<uso>')(audioBlob). O prompt de cada uso é editável na Central.
+//
+// Para a IA olhar imagens: prepareImageForAi(file) no navegador reduz e codifica; a sua Edge Function
+// repassa em `images` de ai.complete (leia o corpo com readJsonBody(req, IMAGE_BODY_BYTES)). O modelo
+// do uso precisa ler imagens: confira com "Testar imagem" na Central.
 import './presentation/ai-center.css'
 
 export { AiCenterProvider } from './presentation/AiCenterProvider'
 export { useAiAvailable, type AiAvailability } from './presentation/use-ai-available'
 export { useAiTranscription } from './presentation/use-ai-transcription'
 export { DictationButton } from './presentation/DictationButton'
+export { prepareImageForAi } from './presentation/prepare-image-for-ai'
+export { checkImageCount, checkImageFile, MAX_AI_IMAGES, type AiImage } from './domain/images'
 export type { Transcript } from './application/ports'
 export { aiCenterManifest } from './manifest'
 export type { AiCenterServices } from './application/services'

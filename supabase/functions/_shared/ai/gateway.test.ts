@@ -206,6 +206,39 @@ describe('gateway de IA — texto', () => {
   })
 })
 
+describe('gateway de IA — imagens', () => {
+  const IMAGE = { mime: 'image/png' as const, data: 'QUJD' }
+
+  it('leva as imagens até o provedor', async () => {
+    const { gateway, openai } = setup()
+    await gateway.complete({ purpose: 'padrao' }, { user: 'Leia a Imagem 1.', images: [IMAGE] })
+    expect(openai.calls[0]?.request.images).toEqual([IMAGE])
+  })
+
+  it('imagem inválida é recusada antes do provedor e sem registro de uso', async () => {
+    const { gateway, openai, usage } = setup()
+    await expect(
+      gateway.complete({ purpose: 'padrao' }, { user: 'Leia.', images: [{ ...IMAGE, data: '%%%' }] }),
+    ).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/não chegou inteira/) })
+    expect(openai.calls).toHaveLength(0)
+    expect(usage.entries).toHaveLength(0)
+  })
+
+  it('provedor recusou um pedido com imagem: sugere escolher um modelo que lê imagens', async () => {
+    const { gateway, usage } = setup(async () => {
+      throw new AiError('O provedor recusou o pedido: image input not supported', 400)
+    })
+    await expect(gateway.complete({ purpose: 'padrao' }, { user: 'Leia.', images: [IMAGE] })).rejects.toThrow(
+      /Se o modelo não lê imagens, escolha outro na Central de IA\./,
+    )
+    expect(usage.entries[0]).toMatchObject({ ok: false })
+    // Sem imagem, a mensagem do provedor segue como veio.
+    await expect(gateway.complete({ purpose: 'padrao' }, REQUEST)).rejects.toThrow(
+      'O provedor recusou o pedido: image input not supported',
+    )
+  })
+})
+
 describe('gateway de IA — transcrição', () => {
   it('usa o provedor do modelo do uso, se ele transcreve, e registra sem estimativa de custo', async () => {
     const { gateway, openai, usage } = setup()
