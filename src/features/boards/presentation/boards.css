@@ -28,8 +28,9 @@
   background: var(--board-color, var(--color-royal));
 }
 .bd-back {
-  display: inline-block;
-  margin-bottom: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
   color: var(--text-muted);
   font-size: 0.9rem;
   text-decoration: none;
@@ -51,7 +52,7 @@
 /* Lista de quadros ------------------------------------------------------------------------ */
 .bd-board-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 1rem;
   margin: 0;
   padding: 0;
@@ -69,7 +70,7 @@
   justify-content: space-between;
 }
 .bd-board-tile__type {
-  font: 600 0.7rem/1 var(--font-display);
+  font: 600 0.75rem/1 var(--font-display);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -123,8 +124,8 @@
   gap: 0.5rem;
 }
 .bd-swatch {
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   border: 2px solid transparent;
   border-radius: 50%;
   cursor: pointer;
@@ -142,7 +143,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  min-height: 34px;
+  min-height: var(--touch-target);
   padding: 0 0.8rem;
   border: 1px solid var(--surface-500);
   border-radius: 999px;
@@ -171,12 +172,12 @@
 .bd-avatar {
   display: inline-grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   background: var(--surface-500);
   color: #fff;
-  font: 600 0.62rem/1 var(--font-display);
+  font: 600 0.75rem/1 var(--font-display);
 }
 .bd-avatar--more {
   background: var(--surface-600);
@@ -196,7 +197,7 @@
 }
 .bd-grid-2 {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
@@ -214,13 +215,21 @@
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
 }
-.bd-toolbar .ds-input {
-  min-height: 36px;
-  min-width: 150px;
-}
 .bd-toolbar > .ds-field:first-child {
-  flex: 1 1 260px;
-  max-width: 340px;
+  flex: 1 1 100%;
+}
+/* Celular: busca + botão "Filtros"; o resto abre sob demanda. 40em+: tudo à vista, sem o botão. */
+.bd-toolbar__more {
+  display: none;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.bd-toolbar[data-expanded] .bd-toolbar__more {
+  display: flex;
+}
+.bd-toolbar__more > .ds-field {
+  flex: 1 1 100%;
 }
 
 /* Colunas e cards -------------------------------------------------------------------------- */
@@ -237,8 +246,8 @@
 .bd-column {
   display: grid;
   gap: 0.6rem;
-  flex: 0 0 290px;
-  max-height: calc(100vh - 14rem);
+  /* Celular: uma coluna por tela (deslizar troca de coluna). */
+  flex: 0 0 min(84vw, 320px);
   grid-template-rows: auto minmax(0, 1fr) auto;
   padding: 0.75rem;
   border: 1px solid var(--border);
@@ -271,8 +280,8 @@
 h2.bd-column__title {
   cursor: default;
 }
-.bd-column__rename {
-  min-height: 34px;
+.bd-column__title {
+  min-height: var(--touch-target);
 }
 .bd-column__count {
   padding: 0 0.5rem;
@@ -317,8 +326,8 @@ h2.bd-column__title {
 .bd-menu summary {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: var(--touch-target);
+  height: var(--touch-target);
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   cursor: pointer;
@@ -345,6 +354,7 @@ h2.bd-column__title {
   box-shadow: var(--shadow-2);
 }
 .bd-menu__panel button {
+  min-height: var(--touch-target);
   padding: 0.55rem 0.7rem;
   border: 0;
   border-radius: 6px;
@@ -407,7 +417,7 @@ h2.bd-column__title {
   height: auto;
   padding: 0 0.5rem;
   color: #fff;
-  font: 600 0.7rem/1.6 var(--font-display);
+  font: 600 0.75rem/1.6 var(--font-display);
 }
 .bd-card__title {
   font-weight: 500;
@@ -429,7 +439,7 @@ h2.bd-column__title {
   border-radius: 999px;
   background: var(--surface-600);
   color: var(--text-strong);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .bd-card__tag--high {
   background: rgba(245, 158, 11, 0.22);
@@ -468,6 +478,9 @@ h2.bd-column__title {
   width: min(560px, 100%);
   height: 100%;
   padding: 1.25rem;
+  padding-top: max(1.25rem, env(safe-area-inset-top));
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
   overflow-y: auto;
   border-left: 1px solid var(--border);
   background: var(--surface-800);
@@ -573,13 +586,50 @@ h2.bd-column__title {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 720px) {
+/* Com mouse: controles compactos (o toque fica com os 44px da base). */
+@media (pointer: fine) {
+  .bd-chip {
+    min-height: 34px;
+  }
+  .bd-swatch {
+    width: 28px;
+    height: 28px;
+  }
+  .bd-menu summary {
+    width: 28px;
+    height: 28px;
+  }
+  .bd-column__title {
+    min-height: 0;
+  }
+  .bd-toolbar .ds-input {
+    min-height: 36px;
+  }
+}
+@media (min-width: 40em) {
+  .bd-toolbar > .ds-field:first-child {
+    flex: 1 1 260px;
+    max-width: 340px;
+  }
+  .bd-toolbar__toggle {
+    display: none;
+  }
+  .bd-toolbar__more {
+    display: contents;
+  }
+  .bd-toolbar__more > .ds-field {
+    flex: 0 1 auto;
+  }
+  .bd-toolbar .ds-input {
+    min-width: 150px;
+  }
   .bd-column {
-    flex-basis: 84vw;
-    max-height: none;
+    flex-basis: 290px;
+    max-height: calc(100vh - 14rem);
+    max-height: calc(100dvh - 14rem);
   }
   .bd-grid-2 {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (prefers-reduced-motion: reduce) {

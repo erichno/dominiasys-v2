@@ -120,6 +120,20 @@ Configura a IA **uma vez** e a entrega para a aplicação toda. Inspirada em "Co
 - **Transcrição para a aplicação toda**: `AiGateway.transcribe` escolhe o provedor do modelo do uso se ele transcreve, senão o primeiro com chave na ordem OpenAI → Groq → Gemini (OpenAI/Groq: `/audio/transcriptions` multipart; Gemini: áudio em base64 no `generateContent`). A Edge Function `ai-transcribe` atende qualquer pessoa ativa (o uso precisa estar registrado; até 25 MB); no front, `DictationButton` e `useAiTranscription` (porta `AiTranscriptionGateway`). Minutos de áudio não são estimados em custo.
 - **Fora desta rodada** (existe na referência): imagens no pedido.
 
+## Responsividade (mobile first)
+
+O estilo base de toda tela é o do **celular**; telas maiores só **acrescentam** layout com `min-width`. As regras moram no design system (`src/shared/ui/provisional/styles.css`) e valem para todas as features:
+
+- **Pontos de quebra**: `40em` (640px, tablet/celular deitado: tabelas viram tabela, formulários em colunas) e `64em` (1024px, desktop: menu lateral fixo). Uma feature só cria ponto próprio quando o conteúdo pede (o menu da landing, `54em`). Nada de `max-width` em media query.
+- **Toque × mouse**: a densidade depende do ponteiro, não da largura. Botões, campos, itens de menu, chips e links de ação têm **44px** (`--touch-target`); com `pointer: fine` os controles compactos encolhem. Campos usam no mínimo 16px de fonte (abaixo disso o Safari do iPhone dá zoom ao focar). Texto nunca abaixo de 12px.
+- **Casca do painel**: no celular, barra fixa (logo + "Menu") e o menu como gaveta (foco entra nela, Esc/tocar fora/navegar fecham, a página não rola por baixo, o foco volta ao botão); no desktop, menu lateral. Respeita a área segura (notch) com `env(safe-area-inset-*)` e usa `dvh`.
+- **Tabelas**: `<Table>` empilha cada linha como cartão no celular (primeira coluna = título; as demais com o nome da coluna ao lado). O componente copia o texto do `<th>` para o `data-label` das células, então nenhuma tela precisa fazer nada; cabeçalho visualmente oculto (ex.: "Ações") deixa a célula sem rótulo. `stack={false}` mantém a grade. Na impressão, sempre tabela.
+- **Grades**: colunas automáticas usam `minmax(min(Npx, 100%), 1fr)` para nunca passar da tela; contêineres com tabela ou conteúdo largo usam `minmax(0, 1fr)`.
+- **Documentos** (proposta/contrato): a folha cabe em qualquer largura; os itens da proposta viram blocos "rótulo: valor" no celular e voltam a ser tabela no tablet, desktop e na impressão.
+- **Quadros**: no celular, uma coluna por tela (deslizar troca de coluna) e os filtros recolhidos atrás de "Filtros (n)".
+
+Para conferir uma tela nova: abra em 360px e em 1280px; não pode haver rolagem horizontal da página, e todo controle precisa ser tocável com o polegar.
+
 ## Governança de usuários
 
 Decidida no servidor (`supabase/functions/users/rules.ts`, pura e testada) e espelhada no front (`domain/team-rules.ts`) só para esconder o que seria recusado:

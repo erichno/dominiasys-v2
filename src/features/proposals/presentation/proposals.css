@@ -36,7 +36,7 @@
   display: grid;
   gap: 0.35rem;
   margin: 0;
-  max-width: 320px;
+  max-width: min(320px, 100%);
   margin-left: auto;
 }
 .pr-totals div {
@@ -60,10 +60,13 @@
 /* Documento --------------------------------------------------------------------------------- */
 .pr-doc {
   display: grid;
+  /* minmax(0, 1fr): o conteúdo (tabela, títulos longos) não alarga a folha além da tela. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
+  overflow-wrap: anywhere;
 }
 .pr-doc h1 {
-  font-size: 1.6rem;
+  font-size: clamp(1.3rem, 5vw, 1.6rem);
 }
 .pr-doc h2 {
   font-size: 1.15rem;
@@ -95,20 +98,90 @@
   border-bottom: 1px solid #e5e7eb;
 }
 .pr-doc__table th {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #6b7280;
 }
-.pr-doc__table td:nth-child(n + 3),
-.pr-doc__table th:nth-child(n + 3) {
-  text-align: right;
-  white-space: nowrap;
+/* Celular (tela): cada item vira um bloco "rótulo: valor". Tablet, desktop e impressão: tabela. */
+@media not print {
+  .pr-doc__table thead {
+    display: none;
+  }
+  .pr-doc__table,
+  .pr-doc__table tbody,
+  .pr-doc__table tr {
+    display: block;
+  }
+  .pr-doc__table tr {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  .pr-doc__table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.15rem 0;
+    border: 0;
+    text-align: right;
+  }
+  .pr-doc__table td::before {
+    content: attr(data-label);
+    color: #6b7280;
+    font-size: 0.85rem;
+    text-align: left;
+  }
+  /* O item (título e descrição) abre o bloco, sem rótulo. */
+  .pr-doc__table td:first-child {
+    display: block;
+    padding-bottom: 0.35rem;
+    font-weight: 600;
+    text-align: left;
+  }
+  .pr-doc__table td:first-child::before {
+    content: none;
+  }
+  .pr-doc__table td:first-child .ds-paper-muted {
+    font-weight: 400;
+  }
+}
+@media (min-width: 40em), print {
+  .pr-doc__table {
+    display: table;
+  }
+  .pr-doc__table thead {
+    display: table-header-group;
+  }
+  .pr-doc__table tbody {
+    display: table-row-group;
+  }
+  .pr-doc__table tr {
+    display: table-row;
+    padding: 0;
+  }
+  .pr-doc__table td {
+    display: table-cell;
+    padding: 0.5rem 0.4rem;
+    border-bottom: 1px solid #e5e7eb;
+    text-align: left;
+  }
+  .pr-doc__table td::before {
+    content: none;
+  }
+  .pr-doc__table td:first-child {
+    font-weight: 400;
+    padding-bottom: 0.5rem;
+  }
+  .pr-doc__table td:nth-child(n + 3),
+  .pr-doc__table th:nth-child(n + 3) {
+    text-align: right;
+    white-space: nowrap;
+  }
 }
 .pr-doc__totals {
   display: grid;
   gap: 0.3rem;
-  max-width: 320px;
+  max-width: min(320px, 100%);
   margin: 1rem 0 0 auto;
 }
 .pr-doc__totals div {

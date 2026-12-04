@@ -1,3 +1,4 @@
+/* Mobile first: uma coluna e cabeçalho só com logo + "Entrar"; 54em+ ganha o menu e as colunas. */
 .landing {
   --container: 1120px;
   overflow-x: clip;
@@ -17,6 +18,7 @@
   justify-content: space-between;
   gap: 1.5rem;
   padding: 0.85rem clamp(1.25rem, 4vw, 3rem);
+  padding-top: max(0.85rem, env(safe-area-inset-top));
   border-bottom: 1px solid var(--border);
   background: rgba(6, 17, 31, 0.82);
   backdrop-filter: blur(12px);
@@ -26,7 +28,7 @@
   text-decoration: none;
 }
 .landing__nav {
-  display: flex;
+  display: none;
   gap: 1.75rem;
   margin-inline: auto;
 }
@@ -103,7 +105,7 @@
 }
 .landing__cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 1.25rem;
   margin: 2.5rem 0 0;
   padding: 0;
@@ -128,7 +130,7 @@
 
 .landing__line-grid {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(2rem, 6vw, 5rem);
   align-items: start;
 }
@@ -173,14 +175,11 @@
   gap: 1rem 2rem;
 }
 
-@media (max-width: 860px) {
+@media (min-width: 54em) {
   .landing__nav {
-    display: none;
-  }
-  .landing__header {
-    justify-content: space-between;
+    display: flex;
   }
   .landing__line-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   }
 }
