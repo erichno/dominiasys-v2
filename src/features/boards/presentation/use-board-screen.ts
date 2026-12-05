@@ -18,6 +18,7 @@ import {
 import type { Card, CardChanges, CardType } from '../domain/card'
 import type { MovePlan } from '../domain/drag'
 import type { BoardLabel } from '../domain/label'
+import type { ImportDraft } from '../domain/import-cards'
 import type { Person } from '../domain/person'
 import { ok, type Result } from '@/shared/kernel/result'
 
@@ -31,7 +32,7 @@ export type BoardScreenState =
  * confirmadas pelo servidor; quando o servidor recusa, a tela volta ao que o servidor tem (`reload`).
  */
 export function useBoardScreen(boardId: string) {
-  const { boards, cards } = useBoards()
+  const { boards, cards, cardImport } = useBoards()
   const [state, setState] = useState<BoardScreenState>({ status: 'loading' })
   const [problem, setProblem] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
@@ -135,6 +136,13 @@ export function useBoardScreen(boardId: string) {
     async removeColumn(id: string) {
       const result = report(await boards.removeColumn(id))
       if (result.ok) update((current) => withColumnRemoved(current, id))
+    },
+
+    /** Cria os cards revisados da importação (tudo ou nada) e recarrega o quadro com eles. */
+    async importCards(drafts: readonly ImportDraft[]): Promise<Result<number>> {
+      const result = await cardImport.create(boardId, drafts)
+      if (result.ok) reload()
+      return result
     },
 
     async saveBoard(draft: BoardDraft): Promise<Result<void>> {

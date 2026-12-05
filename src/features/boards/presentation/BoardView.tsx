@@ -16,6 +16,7 @@ import { BoardToolbar } from './BoardToolbar'
 import { CardDrawer } from './CardDrawer'
 import { CardFace, type CardDisplay } from './CardTile'
 import { ColumnView } from './ColumnView'
+import { ImportCardsPanel } from './ImportCardsPanel'
 import type { BoardScreenActions } from './use-board-screen'
 import { usePersistedFlag } from './use-persisted-flag'
 import { cardsOfColumn, childCounts, type BoardData } from '../domain/board-data'
@@ -95,6 +96,8 @@ export function BoardView({ data, people, problem, actions }: BoardViewProps) {
   const [openCardId, setOpenCardId] = useState<string | null>(null)
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -151,18 +154,52 @@ export function BoardView({ data, people, problem, actions }: BoardViewProps) {
           )}
         </div>
         {canEdit && (
-          <Button
-            variant="secondary"
-            onClick={() => setSettingsOpen((open) => !open)}
-            aria-expanded={settingsOpen}
-          >
-            Configurações
-          </Button>
+          <div className="ds-actions">
+            <Button
+              variant="secondary"
+              onClick={() => setImportOpen((open) => !open)}
+              aria-expanded={importOpen}
+            >
+              Importar lista
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => setSettingsOpen((open) => !open)}
+              aria-expanded={settingsOpen}
+            >
+              Configurações
+            </Button>
+          </div>
         )}
       </header>
 
       {settingsOpen && (
         <BoardSettings board={data.board} onSave={actions.saveBoard} onClose={() => setSettingsOpen(false)} />
+      )}
+      {importOpen && (
+        <ImportCardsPanel
+          data={data}
+          people={people}
+          today={today}
+          onClose={() => setImportOpen(false)}
+          onCreate={async (drafts) => {
+            const result = await actions.importCards(drafts)
+            if (!result.ok) return { ok: false, message: result.error.message }
+            setImportOpen(false)
+            setNotice(
+              `${result.value} card${result.value === 1 ? '' : 's'} criado${result.value === 1 ? '' : 's'}.`,
+            )
+            return { ok: true, count: result.value }
+          }}
+        />
+      )}
+      {notice && (
+        <Alert tone="success">
+          {notice}{' '}
+          <Button variant="ghost" size="sm" onClick={() => setNotice(null)}>
+            Dispensar
+          </Button>
+        </Alert>
       )}
       {problem && (
         <Alert tone="danger">

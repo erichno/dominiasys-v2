@@ -1,6 +1,7 @@
 import type { CardRepository, NewCard } from '../application/ports'
 import type { CardActivity } from '../domain/activity'
 import type { Card, CardChanges } from '../domain/card'
+import type { NewImportedCard } from '../domain/import-cards'
 import type { ChecklistItem } from '../domain/checklist'
 import type { CardComment } from '../domain/comment'
 import { fromQuery, fromWrite } from '@/shared/infrastructure/postgrest'
@@ -50,6 +51,26 @@ export class SupabaseCardRepository implements CardRepository {
         .single<CardRow>(),
     )
     return created.ok ? ok(toCard(created.value)) : created
+  }
+
+  /** Uma chamada ao banco (`create_cards_bulk`), numa transação: ou entram todos os cards ou nenhum. */
+  async createMany(boardId: string, cards: readonly NewImportedCard[]): Promise<Result<number[]>> {
+    const created = fromQuery(
+      await this.client.rpc('create_cards_bulk', {
+        p_board: boardId,
+        p_items: cards.map((card) => ({
+          column_id: card.columnId,
+          title: card.title,
+          description: card.description,
+          priority: card.priority,
+          due_date: card.dueDate,
+          assignee_ids: card.assigneeIds,
+        })),
+      }),
+    )
+    return created.ok
+      ? ok((created.value as { card_number: number }[]).map((row) => row.card_number))
+      : created
   }
 
   async updateCard(id: string, changes: CardChanges) {

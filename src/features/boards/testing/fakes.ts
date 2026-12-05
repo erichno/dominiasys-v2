@@ -1,8 +1,15 @@
 // Adaptadores EM MEMÓRIA das portas — o que a arquitetura hexagonal permite: testar casos de uso e telas
 // sem Supabase, sem rede e sem Docker.
 import { createBoardUseCases } from '../application/board-use-cases'
+import { createCardImportUseCases } from '../application/card-import-use-cases'
 import { createCardUseCases } from '../application/card-use-cases'
-import type { BoardRepository, CardRepository, NewCard, NewColumn } from '../application/ports'
+import type {
+  BoardRepository,
+  CardImportGateway,
+  CardRepository,
+  NewCard,
+  NewColumn,
+} from '../application/ports'
 import type { BoardsServices } from '../application/services'
 import type { CardActivity } from '../domain/activity'
 import type { Board, BoardDraft, BoardSummary } from '../domain/board'
@@ -12,6 +19,7 @@ import type { ChecklistItem } from '../domain/checklist'
 import type { BoardColumn, ColumnSeed } from '../domain/column'
 import type { CardComment } from '../domain/comment'
 import type { BoardLabel } from '../domain/label'
+import type { ImportContext, NewImportedCard } from '../domain/import-cards'
 import type { Person } from '../domain/person'
 import { appError, err, ok, okVoid, type Result } from '@/shared/kernel/result'
 
@@ -175,6 +183,16 @@ export class InMemoryCardRepository implements CardRepository {
     )
   }
 
+  /** O que foi pedido a `createMany` (para os testes conferirem). */
+  imported: { boardId: string; cards: readonly NewImportedCard[] }[] = []
+
+  async createMany(boardId: string, cards: readonly NewImportedCard[]): Promise<Result<number[]>> {
+    const denied = this.record(`createMany:${boardId}:${cards.map((c) => c.title).join('|')}`)
+    if (!denied.ok) return denied
+    this.imported.push({ boardId, cards })
+    return ok(cards.map((_, index) => 100 + index))
+  }
+
   async updateCard(id: string, changes: CardChanges) {
     return this.record(`updateCard:${id}:${JSON.stringify(changes)}`)
   }
@@ -232,13 +250,29 @@ export class InMemoryCardRepository implements CardRepository {
   }
 }
 
+/** Gateway de IA em memória: devolve os itens configurados (ou a falha) e guarda o que lhe foi pedido. */
+export class InMemoryCardImportGateway implements CardImportGateway {
+  items: unknown[] = []
+  fail = false
+  readonly calls: { text: string; context: ImportContext }[] = []
+
+  async suggest(text: string, context: ImportContext): Promise<Result<unknown[]>> {
+    this.calls.push({ text, context })
+    return this.fail
+      ? err(appError('http-422', 'A IA devolveu uma resposta que não consegui ler.'))
+      : ok(this.items)
+  }
+}
+
 /** Monta os serviços sobre repositórios em memória, devolvendo também os repositórios para inspeção. */
 export function createFakeBoards(data: BoardData = boardData(), people: Person[] = []) {
   const boards = new InMemoryBoardRepository(data, people)
   const cards = new InMemoryCardRepository()
+  const importer = new InMemoryCardImportGateway()
   const services: BoardsServices = {
     boards: createBoardUseCases({ boards }),
     cards: createCardUseCases({ cards }),
+    cardImport: createCardImportUseCases({ gateway: importer, cards }),
   }
-  return { services, boards, cards }
+  return { services, boards, cards, importer }
 }

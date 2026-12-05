@@ -6,6 +6,7 @@ import type { ChecklistItem } from '../domain/checklist'
 import type { BoardColumn, ColumnSeed } from '../domain/column'
 import type { CardComment } from '../domain/comment'
 import type { BoardLabel } from '../domain/label'
+import type { ImportContext, NewImportedCard } from '../domain/import-cards'
 import type { Person } from '../domain/person'
 import type { Result } from '@/shared/kernel/result'
 
@@ -49,6 +50,8 @@ export interface NewCard {
 
 export interface CardRepository {
   createCard(input: NewCard): Promise<Result<Card>>
+  /** Cria vários cards (com responsáveis) de uma vez, tudo ou nada. Devolve os números criados. */
+  createMany(boardId: string, cards: readonly NewImportedCard[]): Promise<Result<number[]>>
   updateCard(id: string, changes: CardChanges): Promise<Result<void>>
   deleteCard(id: string): Promise<Result<void>>
   setCardLabel(cardId: string, labelId: string, on: boolean): Promise<Result<void>>
@@ -65,4 +68,10 @@ export interface CardRepository {
   deleteComment(id: string): Promise<Result<void>>
 
   listActivity(cardId: string): Promise<Result<CardActivity[]>>
+}
+
+/** A IA (no servidor) lê uma lista de pendências e PROPÕE itens; quem confere e cria é a aplicação. */
+export interface CardImportGateway {
+  /** Itens como a IA os devolveu (ainda não conferidos contra o quadro). */
+  suggest(text: string, context: ImportContext): Promise<Result<unknown[]>>
 }

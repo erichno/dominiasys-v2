@@ -1,0 +1,32 @@
+.ta-import {
+  display: grid;
+  gap: 0.9rem;
+}
+.ta-import h3,
+.ta-import h4 {
+  margin: 0;
+}
+.ta-import__file {
+  display: grid;
+  gap: 0.4rem;
+}
+.ta-import__file input[type='file'] {
+  max-width: 100%;
+  color: var(--text-muted);
+  font: inherit;
+}
+.ta-result {
+  display: grid;
+  gap: 0.8rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+}
+.ta-result__list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+}
+.ta-result__list code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

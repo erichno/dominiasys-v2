@@ -16,6 +16,7 @@
   font: 600 0.8rem/1.2 var(--font-display);
   color: var(--text-muted);
 }
+/* Editor do texto do contrato (rascunho): fonte monoespaçada. O campo de modelos tem a sua, em .ds-tagarea. */
 .ct-body {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.88rem;

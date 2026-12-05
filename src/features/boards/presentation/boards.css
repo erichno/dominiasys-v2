@@ -637,3 +637,59 @@ h2.bd-column__title {
     transition: none;
   }
 }
+
+/* Importar lista de pendências como cards ------------------------------------------------------ */
+.bd-import {
+  display: grid;
+  gap: 0.9rem;
+}
+.bd-import__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.bd-import__head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.bd-import__list {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bd-import__row {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-700);
+}
+.bd-import__row[data-off] {
+  opacity: 0.55;
+}
+.bd-import__top {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 0.6rem;
+}
+.bd-import__top .ds-check {
+  padding-top: 0.7rem;
+}
+.bd-import__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.6rem;
+}
+.bd-import__note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.bd-import__note--warn {
+  color: #fcd34d;
+}

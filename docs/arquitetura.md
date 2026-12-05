@@ -28,6 +28,7 @@ src/
     proposals/         propostas comerciais com itens por linha de negócio (Consulting/Solutions/Academy/Products)
     contracts/         modelos de contrato com variáveis/parâmetros, contratos gerados da proposta, marcos e parcelas, impressão/PDF
     company/           perfil da Domínia (contratada), usado como variáveis nos documentos
+    template-assistant/ importar PDF → modelo de proposta/contrato com a IA (usa a Central de IA)
     ai-center/         Central de IA: chaves dos provedores, catálogo de modelos, modelo de cada uso; useAiAvailable
     workspace/         casca da área logada (menu por permissão, dashboard)
     landing/           página principal pública (conteúdo da Apresentação Comercial)
@@ -85,7 +86,8 @@ Segue o recurso "Atividades" do projeto de referência, com estas decisões:
 - **Responsáveis** numa única tabela (`card_assignees`); o projeto de referência mantinha também `cards.assignee_id` sincronizado por compatibilidade de publicação, que aqui não existe. A lista de pessoas vem de `board_people()` (só id/nome/papel de quem vê os quadros).
 - **Escritas sem permissão não dão erro no RLS** (afetam 0 linhas). O adaptador trata "nenhuma linha afetada" como falha (`fromWrite`), em vez de mostrar sucesso falso.
 - **Arrastar**: `domain/drag.ts` calcula coluna e posição (subindo entra antes do alvo; descendo, depois). A tela aplica a mudança na hora e reverte (`reload`) se o servidor recusar. Quem só vê recebe cards comuns (sem atributos de arrastável).
-- **Fora desta rodada** (existem na referência): compartilhar quadro com colaboradores externos (papel `collaborator`, tabela `board_members` e Edge Function `board-share`), importar pendências em lote, visão "Todos os cards", anexos de imagem e imagem de fundo (dependem de Storage).
+- **Importar lista** (`ImportCardsPanel`, domínio `import-cards.ts` e `person-match.ts`): colar texto → separar com IA (Edge Function `ai-board-import`, uso `quadros.importar` na Central de IA) ou sem IA (`parseListLocal`, por linha) → **revisão obrigatória** → criar. A resposta da IA é JSON e nunca entra direto: `resolveAiItems` confere id de pessoa/coluna, prioridade, prazo (não aceita data passada) e título; nome escrito no lugar de id é reconhecido por aproximação e, se ambíguo, vira aviso. O servidor recebe só nomes das pessoas e títulos dos cards em aberto (para apontar repetidas). A criação usa a RPC `create_cards_bulk` (SECURITY INVOKER: RLS e os gatilhos de numeração/coluna/histórico valem; 1–100 itens; atômica). Corrige um defeito da referência: `resp` casava dentro de “resposta”.
+- **Fora desta rodada** (existem na referência): compartilhar quadro com colaboradores externos (papel `collaborator`, tabela `board_members` e Edge Function `board-share`), visão "Todos os cards", anexos de imagem e imagem de fundo (dependem de Storage).
 
 ## Comercial: clientes, propostas e contratos (features `clients`, `proposals`, `contracts`)
 
@@ -107,6 +109,14 @@ Três features independentes (cada uma com a própria permissão: `clientes`, `p
 - **Marcos e parcelas** (`contracts/domain/schedule.ts`): o cronograma divide o valor total em parcelas mensais; os centavos que sobram vão para a última.
 - **Dados das partes** (`shared/kernel/party-values.ts`): cliente e Domínia viram variáveis a partir de um instantâneo; proposta e contrato não dependem do código um do outro, só do que o banco devolve (`proposal_client`, `contract_client`, `company_for_documents`).
 - **Planos alternativos**: itens marcados como alternativa não somam no total; a aprovação exige escolher um plano (o gatilho do banco confere) e só o plano escolhido segue para o contrato.
+
+### Modelo a partir de um PDF (feature `template-assistant`)
+
+- **Fluxo**: PDF → texto no navegador (`pdf.js`, carregado sob demanda; `domain/pdf-lines.ts` refaz linhas e parágrafos a partir dos pedaços posicionados) → Edge Function `ai-template` → modelo sugerido (nome, descrição, texto com `{{variáveis}}`, trechos trocados e itens a revisar) → a pessoa confere e só então aplica no editor. Nada é salvo nem aplicado sem confirmação.
+- **O catálogo de variáveis mora no front** (ao lado de quem substitui os valores) e vai junto de cada pedido; o prompt (editável na Central de IA, usos `contratos.modelo` e `propostas.modelo`) não lista variáveis, então não envelhece quando o catálogo cresce.
+- **A resposta da IA nunca entra direto** (`supabase/functions/ai-template/rules.ts`, puro e testado): formato em seções (`=== MODELO ===`…, não JSON, que quebra em textos longos), tamanho mínimo em relação ao original (barra resumo disfarçado), variável fora do catálogo vira `[preencher: …]` e é avisada, em vez de derrubar o pedido. O navegador confere de novo (`verifySuggestion`).
+- **Permissão**: editar a funcionalidade do documento (`contratos`/`propostas` ≥ 2). Consumo e orçamento seguem a Central de IA. A proposta importada deixa de fora o que o sistema monta (capa, planos, tabela de investimento, totais, rodapé).
+- **Destaque das marcações** (`TagTextArea` em `shared/ui`, `shared/kernel/template-tags.ts`): um espelho atrás do campo, com o mesmo texto e só as marcações com fundo; nada do destaque é salvo e o campo cresce com o texto.
 
 ### Ficha cadastral pública
 

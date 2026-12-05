@@ -8,6 +8,8 @@ import BoardsPage from './BoardsPage'
 import { BoardsProvider } from './BoardsProvider'
 import { board, boardData, card, createFakeBoards, person } from '../testing/fakes'
 import { AuthProvider, ProtectedRoute } from '@/features/access-control'
+import { AiCenterProvider } from '@/features/ai-center'
+import { createFakeAiCenter, sampleCenter } from '@/features/ai-center/testing/fakes'
 import {
   accessContext,
   FakeAccessRepository,
@@ -40,7 +42,15 @@ const DATA = boardData({
   ],
 })
 
-function renderAt(path: string, level: 1 | 2 = 2, data = DATA) {
+/** Central de IA com um modelo no uso padrão (a IA atende) ou sem nenhum. */
+const aiCenter = (available: boolean) =>
+  createFakeAiCenter(
+    sampleCenter({
+      assignments: available ? [{ purpose: 'padrao', model: { provider: 'openai', modelId: 'gpt-a' } }] : [],
+    }),
+  ).services
+
+function renderAt(path: string, level: 1 | 2 = 2, data = DATA, aiAvailable = true) {
   const fake = createFakeBoards(data, [person('user-1', 'Maria Souza'), person('u2', 'João Lima')])
   const access = fakeServices({
     auth: new FakeAuthGateway(session()),
@@ -48,16 +58,18 @@ function renderAt(path: string, level: 1 | 2 = 2, data = DATA) {
   })
   render(
     <AuthProvider services={access.services}>
-      <BoardsProvider services={fake.services}>
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route element={<ProtectedRoute />}>
-              <Route path="/painel/quadros" element={<BoardsPage />} />
-              <Route path="/painel/quadros/:id" element={<BoardPage />} />
-            </Route>
-          </Routes>
-        </MemoryRouter>
-      </BoardsProvider>
+      <AiCenterProvider services={aiCenter(aiAvailable)}>
+        <BoardsProvider services={fake.services}>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route element={<ProtectedRoute />}>
+                <Route path="/painel/quadros" element={<BoardsPage />} />
+                <Route path="/painel/quadros/:id" element={<BoardPage />} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </BoardsProvider>
+      </AiCenterProvider>
     </AuthProvider>,
   )
   return fake
@@ -262,5 +274,97 @@ describe('painel do card', () => {
     await userEvent.click(within(drawer).getByRole('button', { name: 'Excluir card' }))
     await waitFor(() => expect(screen.queryByText('Corrigir login')).not.toBeInTheDocument())
     expect(fake.cards.calls).toContain('deleteCard:c1')
+  })
+})
+
+describe('importar lista', () => {
+  async function openImport(level: 1 | 2 = 2, aiAvailable = true) {
+    const fake = renderAt('/painel/quadros/board-1', level, DATA, aiAvailable)
+    await screen.findByRole('region', { name: 'Coluna A fazer' })
+    if (level === 2) await userEvent.click(screen.getByRole('button', { name: 'Importar lista' }))
+    return fake
+  }
+
+  it('quem só vê não tem o botão', async () => {
+    await openImport(1)
+    expect(screen.queryByRole('button', { name: 'Importar lista' })).not.toBeInTheDocument()
+  })
+
+  it('separa sem IA, deixa revisar e cria só o que ficou marcado', async () => {
+    const fake = await openImport()
+    const panel = screen.getByRole('region', { name: 'Importar lista' })
+    await userEvent.type(
+      within(panel).getByLabelText('Lista de pendências'),
+      'Maria Souza: revisar contrato\nEnviar proposta urgente\nLigar para o cliente',
+    )
+    await userEvent.click(within(panel).getByRole('button', { name: 'Separar sem IA' }))
+    expect(await within(panel).findByDisplayValue('Revisar contrato')).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'Criar 3 cards' })).toBeInTheDocument()
+
+    await userEvent.click(within(panel).getByLabelText('Criar o card 3'))
+    await userEvent.click(within(panel).getByRole('button', { name: 'Criar 2 cards' }))
+
+    await waitFor(() => expect(fake.cards.imported).toHaveLength(1))
+    const { boardId, cards } = fake.cards.imported[0]!
+    expect(boardId).toBe('board-1')
+    expect(cards.map((c) => c.title)).toEqual(['Revisar contrato', 'Enviar proposta urgente'])
+    expect(cards[0]!.assigneeIds).toEqual(['user-1']) // "Maria Souza:" reconhecida
+    expect(cards[1]!.priority).toBe('urgent')
+    expect(await screen.findByText('2 cards criados.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Importar lista' })).not.toBeInTheDocument()
+  })
+
+  it('com IA: mostra o que ela separou, sem criar nada até confirmar', async () => {
+    const fake = await openImport()
+    fake.importer.items = [
+      {
+        title: 'Revisar contrato',
+        description: 'Conferir as cláusulas.',
+        assignees: ['u2'],
+        priority: 'high',
+      },
+      { title: 'Corrigir login', duplicateOf: 1 },
+    ]
+    const panel = screen.getByRole('region', { name: 'Importar lista' })
+    await userEvent.type(within(panel).getByLabelText('Lista de pendências'), 'qualquer coisa colada aqui')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Separar com IA' }))
+
+    expect(await within(panel).findByDisplayValue('Revisar contrato')).toBeInTheDocument()
+    expect(fake.importer.calls).toHaveLength(1)
+    expect(fake.cards.imported).toEqual([])
+    // A repetida de um card que já existe vem desmarcada e avisa.
+    expect(within(panel).getByLabelText('Criar o card 2')).not.toBeChecked()
+    expect(within(panel).getByText(/mesma pendência do card #1/)).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'Criar 1 card' })).toBeInTheDocument()
+  })
+
+  it('falha da IA mantém o texto e oferece separar sem IA', async () => {
+    const fake = await openImport()
+    fake.importer.fail = true
+    const panel = screen.getByRole('region', { name: 'Importar lista' })
+    await userEvent.type(within(panel).getByLabelText('Lista de pendências'), 'Ligar para o cliente')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Separar com IA' }))
+    expect(await within(panel).findByText(/Seu texto continua aqui/)).toBeInTheDocument()
+    expect(within(panel).getByLabelText('Lista de pendências')).toHaveValue('Ligar para o cliente')
+    expect(within(panel).getByRole('button', { name: 'Separar sem IA' })).toBeEnabled()
+  })
+
+  it('sem modelo de IA configurado, só a separação simples está disponível', async () => {
+    await openImport(2, false)
+    const panel = screen.getByRole('region', { name: 'Importar lista' })
+    await userEvent.type(within(panel).getByLabelText('Lista de pendências'), 'Ligar para o cliente')
+    expect(within(panel).getByRole('button', { name: 'Separar com IA' })).toBeDisabled()
+    expect(within(panel).getByRole('button', { name: 'Separar sem IA' })).toBeEnabled()
+  })
+
+  it('exige título nos itens incluídos e permite adicionar um item', async () => {
+    const fake = await openImport()
+    const panel = screen.getByRole('region', { name: 'Importar lista' })
+    await userEvent.type(within(panel).getByLabelText('Lista de pendências'), 'Ligar para o cliente')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Separar sem IA' }))
+    await userEvent.click(await within(panel).findByRole('button', { name: '+ Adicionar um item' }))
+    await userEvent.click(within(panel).getByRole('button', { name: 'Criar 2 cards' }))
+    expect(await within(panel).findByText('Dê um título a este card.')).toBeInTheDocument()
+    expect(fake.cards.imported).toEqual([])
   })
 })

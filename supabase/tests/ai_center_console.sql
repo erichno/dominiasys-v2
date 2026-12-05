@@ -1,6 +1,6 @@
 -- Testes da Central de IA (prompts, preços, orçamento e consumo) no banco (pgTAP): npm run db:test
 begin;
-select plan(28);
+select plan(30);
 
 set local session_replication_role = replica;
 -- Banco local pode ter uso de testes manuais: as contas abaixo partem do zero (tudo volta no rollback).
@@ -101,6 +101,13 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select is((public.ai_usage_report() -> 'totals' -> 'month' ->> 'calls')::int, 0, 'equipe não vê o consumo');
 select is((select count(*)::int from public.ai_prompts), 0, 'equipe não vê prompts');
 reset role;
+
+-- Usos do assistente de modelos (migration 20261210000000): vêm registrados, com o prompt padrão.
+select is((select count(*)::int from public.ai_purposes
+  where key in ('contratos.modelo', 'propostas.modelo') and char_length(default_prompt) > 500), 2,
+  'importar PDF como modelo: contratos.modelo e propostas.modelo vêm com prompt padrão');
+select matches((select default_prompt from public.ai_purposes where key = 'propostas.modelo'), 'NÃO entra no modelo',
+  'o prompt de proposta diz o que o sistema já monta');
 
 select * from finish();
 rollback;

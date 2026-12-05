@@ -32,7 +32,7 @@ const EXTERNALS = {
   domain: [],
   application: [],
   testing: [],
-  infrastructure: ['@supabase/supabase-js'],
+  infrastructure: ['@supabase/supabase-js', 'pdfjs-dist'],
   presentation: ['react', 'react-dom', 'react-router-dom', '@dnd-kit/'],
   'feature-root': ['react'],
   app: null,

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { ProposalTemplateDraft } from '../domain/template'
-import { VARIABLES } from '../domain/variables'
-import { Alert, Button, Card, TextAreaField, TextField } from '@/shared/ui'
+import { PARAMS, VARIABLES } from '../domain/variables'
+import { ImportFromDocument, type TemplateSuggestion } from '@/features/template-assistant'
+import { Alert, Button, Card, TagLegend, TagTextArea, TextField } from '@/shared/ui'
 
 const GROUPS = [...new Set(VARIABLES.map((variable) => variable.group))]
 
@@ -23,6 +24,7 @@ export function TemplateEditor({
   const [cursor, setCursor] = useState(initial.body.length)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [highlight, setHighlight] = useState(false)
   const set = (patch: Partial<ProposalTemplateDraft>) => setDraft((current) => ({ ...current, ...patch }))
 
   function insert(key: string) {
@@ -32,6 +34,18 @@ export function TemplateEditor({
       body: current.body.slice(0, cursor) + token + current.body.slice(cursor),
     }))
     setCursor(cursor + token.length)
+  }
+
+  /** A IA montou o modelo: entra no editor (e o nome/descrição só se ainda estiverem em branco), com as marcações em destaque. */
+  function applySuggestion(suggestion: TemplateSuggestion) {
+    setDraft((current) => ({
+      ...current,
+      body: suggestion.body,
+      name: current.name.trim() === '' ? suggestion.name : current.name,
+      description: current.description.trim() === '' ? suggestion.description : current.description,
+    }))
+    setCursor(suggestion.body.length)
+    setHighlight(true)
   }
 
   async function submit() {
@@ -86,10 +100,33 @@ export function TemplateEditor({
         ))}
       </div>
 
-      <TextAreaField
+      <ImportFromDocument
+        kind="proposta"
+        catalog={VARIABLES}
+        params={PARAMS}
+        hasContent={draft.body.trim() !== ''}
+        onApply={applySuggestion}
+      />
+
+      <div className="ds-actions">
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-pressed={highlight}
+          disabled={draft.body.trim() === ''}
+          onClick={() => setHighlight((on) => !on)}
+        >
+          {highlight ? 'Ocultar destaques' : 'Destacar marcações'}
+        </Button>
+      </div>
+      {highlight && <TagLegend text={draft.body} catalog={VARIABLES} params={PARAMS} />}
+      <TagTextArea
         label="Texto do modelo"
         value={draft.body}
         rows={20}
+        catalog={VARIABLES}
+        params={PARAMS}
+        highlight={highlight}
         hint="Linha com “# ” vira título de seção; “- ” vira item de lista; **negrito**. Use [preencher: …] onde o dado for manual."
         onChange={(e) => {
           set({ body: e.target.value })
