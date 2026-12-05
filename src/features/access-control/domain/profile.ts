@@ -1,10 +1,10 @@
-import type { Role } from './role'
+import type { ProfileRole } from './role'
 
 export interface Profile {
   readonly id: string
   readonly fullName: string | null
   readonly email: string | null
-  readonly role: Role
+  readonly role: ProfileRole
   readonly active: boolean
 }
 

@@ -2,7 +2,7 @@ import type { AccessRepository } from '../application/ports'
 import type { AccessContext } from '../domain/access-context'
 import { AccessPolicy } from '../domain/access-policy'
 import type { FeatureInfo } from '../domain/feature'
-import { isRole, type Role } from '../domain/role'
+import { isProfileRole, type ProfileRole } from '../domain/role'
 import type { SupabaseClient } from '@/shared/infrastructure/supabase-client'
 import { appError, err, ok } from '@/shared/kernel/result'
 
@@ -46,9 +46,9 @@ export class SupabaseAccessRepository implements AccessRepository {
     const row = profileResult.data
     const payload = permissionsResult.data as MyPermissionsPayload | null
     if (profileResult.error || permissionsResult.error || !row || !payload) return loadFailed()
-    if (!isRole(row.role)) return loadFailed()
+    if (!isProfileRole(row.role)) return loadFailed()
 
-    const role: Role = row.role
+    const role: ProfileRole = row.role
     const features: FeatureInfo[] = (payload.features ?? []).map((f) => ({
       key: f.key,
       label: f.label,

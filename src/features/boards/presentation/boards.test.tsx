@@ -3,7 +3,9 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import AllCardsPage from './AllCardsPage'
 import BoardPage from './BoardPage'
+import { GuestBoardPage, GuestBoardsPage } from './GuestBoardPages'
 import BoardsPage from './BoardsPage'
 import { BoardsProvider } from './BoardsProvider'
 import { board, boardData, card, createFakeBoards, person } from '../testing/fakes'
@@ -64,6 +66,7 @@ function renderAt(path: string, level: 1 | 2 = 2, data = DATA, aiAvailable = tru
             <Routes>
               <Route element={<ProtectedRoute />}>
                 <Route path="/painel/quadros" element={<BoardsPage />} />
+                <Route path="/painel/quadros/todos" element={<AllCardsPage />} />
                 <Route path="/painel/quadros/:id" element={<BoardPage />} />
               </Route>
             </Routes>
@@ -366,5 +369,244 @@ describe('importar lista', () => {
     await userEvent.click(within(panel).getByRole('button', { name: 'Criar 2 cards' }))
     expect(await within(panel).findByText('Dê um título a este card.')).toBeInTheDocument()
     expect(fake.cards.imported).toEqual([])
+  })
+})
+
+describe('todos os cards', () => {
+  const OTHER = boardData({
+    board: board({ id: 'board-2', title: 'Marketing', color: '#f59e0b' }),
+    columns: [
+      { id: 'm-1', boardId: 'board-2', title: 'a fazer', color: '#9ca3af', position: 1024, isDone: false },
+      { id: 'm-2', boardId: 'board-2', title: 'Concluído', color: '#10b981', position: 2048, isDone: true },
+    ],
+    cards: [
+      card({
+        id: 'm-c1',
+        boardId: 'board-2',
+        columnId: 'm-1',
+        number: 1,
+        title: 'Post de lançamento',
+        dueDate: '2020-01-01',
+      }),
+    ],
+  })
+
+  async function openAll(level: 1 | 2 = 2) {
+    const fake = renderAt('/painel/quadros/todos', level)
+    fake.boards.others = [OTHER]
+    return fake
+  }
+
+  it('junta os cards de todos os quadros nas colunas de mesmo nome', async () => {
+    await openAll()
+    const todo = await screen.findByRole('region', { name: 'Coluna A fazer' })
+    expect(within(todo).getByText('Corrigir login')).toBeInTheDocument()
+    expect(within(todo).getByText('Post de lançamento')).toBeInTheDocument()
+    expect(within(todo).getByText('Marketing')).toBeInTheDocument() // de qual quadro é
+    expect(screen.getByRole('status')).toHaveTextContent('4 cards em 2 quadros')
+    expect(screen.getByRole('status')).toHaveTextContent('1 atrasado')
+  })
+
+  it('filtra por quadro', async () => {
+    await openAll()
+    await screen.findByRole('region', { name: 'Coluna A fazer' })
+    const chips = screen.getByRole('group', { name: 'Filtrar por quadro' })
+    await userEvent.click(within(chips).getByRole('button', { name: /Marketing/ }))
+    const todo = screen.getByRole('region', { name: 'Coluna A fazer' })
+    expect(within(todo).queryByText('Corrigir login')).not.toBeInTheDocument()
+    expect(within(todo).getByText('Post de lançamento')).toBeInTheDocument()
+  })
+
+  it('abrir um card leva ao quadro dele com o card aberto', async () => {
+    renderAt('/painel/quadros/board-1?card=c1')
+    expect(await screen.findByRole('dialog', { name: 'Card #1' })).toBeInTheDocument()
+  })
+
+  it('a lista de quadros tem o atalho para a visão geral', async () => {
+    renderAt('/painel/quadros')
+    expect(await screen.findByRole('link', { name: 'Todos os cards' })).toHaveAttribute(
+      'href',
+      '/painel/quadros/todos',
+    )
+  })
+})
+
+describe('compartilhar quadro', () => {
+  const entered = {
+    userId: 'g1',
+    name: 'Ana Souza',
+    email: 'ana@cliente.com',
+    active: true,
+    invitePending: false,
+    addedAt: '2026-12-01T10:00:00Z',
+    firstSeenAt: '2026-12-03T15:00:00Z',
+    lastSeenAt: '2026-12-04T15:00:00Z',
+    visits: 3,
+  }
+
+  async function openShare(level: 1 | 2 = 2) {
+    const fake = renderAt('/painel/quadros/board-1', level)
+    await screen.findByRole('region', { name: 'Coluna A fazer' })
+    if (level === 2) {
+      fake.sharing.members = [entered]
+      await userEvent.click(screen.getByRole('button', { name: 'Compartilhar' }))
+    }
+    return {
+      fake,
+      panel: level === 2 ? await screen.findByRole('region', { name: 'Compartilhar quadro' }) : null,
+    }
+  }
+
+  it('quem só vê não compartilha', async () => {
+    await openShare(1)
+    expect(screen.queryByRole('button', { name: 'Compartilhar' })).not.toBeInTheDocument()
+  })
+
+  it('mostra quem tem acesso, se já entrou, quando e quantas vezes', async () => {
+    const { panel } = await openShare()
+    const list = within(panel!).getByRole('region', { name: 'Quem tem acesso' })
+    expect(await within(list).findByText('Ana Souza')).toBeInTheDocument()
+    expect(within(list).getByText('Já entrou')).toBeInTheDocument()
+    expect(within(list).getByText(/Entrou pela primeira vez em/)).toBeInTheDocument()
+    expect(within(list).getByText(/3 acessos/)).toBeInTheDocument()
+  })
+
+  it('avisa quando a pessoa ainda não entrou ou não aceitou o convite', async () => {
+    const { fake, panel } = await openShare()
+    fake.sharing.members = [
+      { ...entered, userId: 'g2', name: 'Beto', firstSeenAt: null, lastSeenAt: null, visits: 0 },
+      {
+        ...entered,
+        userId: 'g3',
+        name: 'Caio',
+        firstSeenAt: null,
+        lastSeenAt: null,
+        visits: 0,
+        invitePending: true,
+      },
+    ]
+    await userEvent.click(within(panel!).getByRole('button', { name: 'Fechar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Compartilhar' }))
+    const list = await screen.findByRole('region', { name: 'Quem tem acesso' })
+    expect(await within(list).findByText('Ainda não entrou')).toBeInTheDocument()
+    expect(within(list).getByText('Convite pendente')).toBeInTheDocument()
+  })
+
+  it('convida por e-mail e atualiza a lista', async () => {
+    const { fake, panel } = await openShare()
+    await userEvent.type(within(panel!).getByLabelText('E-mail da pessoa'), ' Dani@Cliente.com ')
+    await userEvent.type(within(panel!).getByLabelText('Nome'), 'Dani Lima')
+    await userEvent.click(within(panel!).getByRole('button', { name: 'Convidar por e-mail' }))
+    await waitFor(() =>
+      expect(fake.sharing.calls).toContain('add:board-1:dani@cliente.com:Dani Lima:convite'),
+    )
+    expect(await within(panel!).findByText(/Convite enviado para dani@cliente.com/)).toBeInTheDocument()
+    expect(await within(panel!).findByText('Dani Lima')).toBeInTheDocument()
+  })
+
+  it('com senha, o botão muda e a senha é enviada', async () => {
+    const { fake, panel } = await openShare()
+    await userEvent.type(within(panel!).getByLabelText('E-mail da pessoa'), 'dani@cliente.com')
+    await userEvent.type(within(panel!).getByLabelText('Nome'), 'Dani')
+    await userEvent.click(within(panel!).getAllByRole('button', { name: 'Gerar senha' })[0]!)
+    await userEvent.click(within(panel!).getByRole('button', { name: 'Compartilhar com esta senha' }))
+    await waitFor(() => expect(fake.sharing.calls.some((call) => call.endsWith(':senha'))).toBe(true))
+    expect(await within(panel!).findByText(/já pode entrar com a senha/)).toBeInTheDocument()
+  })
+
+  it('mostra a recusa do servidor (ex.: e-mail de quem é da equipe)', async () => {
+    const { fake, panel } = await openShare()
+    fake.sharing.failWith = 'Este e-mail é de Beto, da equipe.'
+    await userEvent.type(within(panel!).getByLabelText('E-mail da pessoa'), 'beto@dominia.com')
+    await userEvent.click(within(panel!).getByRole('button', { name: 'Convidar por e-mail' }))
+    expect(await within(panel!).findByText('Este e-mail é de Beto, da equipe.')).toBeInTheDocument()
+  })
+
+  it('valida antes de enviar', async () => {
+    const { fake, panel } = await openShare()
+    await userEvent.type(within(panel!).getByLabelText('E-mail da pessoa'), 'nao-e-email')
+    await userEvent.click(within(panel!).getByRole('button', { name: 'Convidar por e-mail' }))
+    expect(await within(panel!).findByText('E-mail inválido.')).toBeInTheDocument()
+    expect(fake.sharing.calls.filter((call) => call.startsWith('add'))).toEqual([])
+  })
+
+  it('remove o acesso depois de confirmar', async () => {
+    const { fake, panel } = await openShare()
+    await userEvent.click(await within(panel!).findByRole('button', { name: 'Remover' }))
+    await waitFor(() => expect(fake.sharing.calls).toContain('remove:board-1:g1'))
+    await waitFor(() => expect(within(panel!).queryByText('Ana Souza')).not.toBeInTheDocument())
+  })
+})
+
+describe('quadro visto por um convidado', () => {
+  function renderGuest(path: string, data = DATA) {
+    const fake = createFakeBoards(data, [person('user-1', 'Maria Souza')])
+    const access = fakeServices({
+      auth: new FakeAuthGateway(session()),
+      access: new FakeAccessRepository(accessContext('collaborator')),
+    })
+    render(
+      <AuthProvider services={access.services}>
+        <AiCenterProvider services={aiCenter(false)}>
+          <BoardsProvider services={fake.services}>
+            <MemoryRouter initialEntries={[path]}>
+              <Routes>
+                <Route element={<ProtectedRoute />}>
+                  <Route path="/quadros" element={<GuestBoardsPage />} />
+                  <Route path="/quadros/:id" element={<GuestBoardPage />} />
+                </Route>
+              </Routes>
+            </MemoryRouter>
+          </BoardsProvider>
+        </AiCenterProvider>
+      </AuthProvider>,
+    )
+    return fake
+  }
+
+  it('com um só quadro compartilhado, abre direto nele', async () => {
+    renderGuest('/quadros')
+    expect(await screen.findByRole('heading', { name: 'Produto' })).toBeInTheDocument()
+  })
+
+  it('só acompanha: sem criar, importar, compartilhar ou configurar', async () => {
+    renderGuest('/quadros/board-1')
+    const todo = await screen.findByRole('region', { name: 'Coluna A fazer' })
+    expect(within(todo).getByText('Corrigir login')).toBeInTheDocument()
+    for (const name of [
+      'Compartilhar',
+      'Importar lista',
+      'Configurações',
+      '+ Adicionar card',
+      '+ Nova coluna',
+    ]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+    expect(screen.queryByRole('link', { name: /Quadros/ })).not.toBeInTheDocument() // sem "← Quadros": um quadro só
+  })
+
+  it('registra a entrada no quadro ao abrir', async () => {
+    const fake = renderGuest('/quadros/board-1')
+    await screen.findByRole('region', { name: 'Coluna A fazer' })
+    await waitFor(() => expect(fake.boards.calls).toContain('recordVisit:board-1'))
+    expect(fake.boards.calls).toContain('listPeople:board-1')
+  })
+
+  it('comenta num card, sem poder editá-lo', async () => {
+    const fake = renderGuest('/quadros/board-1')
+    await userEvent.click(await screen.findByRole('button', { name: /Corrigir login/ }))
+    const drawer = await screen.findByRole('dialog', { name: 'Card #1' })
+    expect(within(drawer).getByLabelText('Título')).toBeDisabled()
+    await userEvent.click(within(drawer).getByRole('tab', { name: 'Comentários' }))
+    await userEvent.type(await within(drawer).findByLabelText('Novo comentário'), 'Posso ajudar com isto')
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Comentar' }))
+    expect(await within(drawer).findByText('Posso ajudar com isto')).toBeInTheDocument()
+    expect(fake.cards.calls).toContain('addComment:Posso ajudar com isto')
+  })
+
+  it('quadro que não é dele mostra a mensagem, sem vazar nada', async () => {
+    renderGuest('/quadros/outro-quadro')
+    expect(await screen.findByText(/não existe ou não foi compartilhado com você/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Coluna/ })).not.toBeInTheDocument()
   })
 })

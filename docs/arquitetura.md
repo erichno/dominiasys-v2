@@ -30,7 +30,8 @@ src/
     company/           perfil da Domínia (contratada), usado como variáveis nos documentos
     template-assistant/ importar PDF → modelo de proposta/contrato com a IA (usa a Central de IA)
     ai-center/         Central de IA: chaves dos provedores, catálogo de modelos, modelo de cada uso; useAiAvailable
-    workspace/         casca da área logada (menu por permissão, dashboard)
+    notifications/     avisos do que os convidados dos quadros fazem (entradas e comentários); contador no menu
+    workspace/         casca da área logada (menu por permissão, dashboard) e da área do convidado
     landing/           página principal pública (conteúdo da Apresentação Comercial)
     business-lines/    Consulting/Solutions/Academy/Products (placeholders com permissão)
 supabase/
@@ -38,7 +39,8 @@ supabase/
   functions/users/     Edge Function de gestão de usuários (+ rules.ts puro e testado)
   functions/ai-settings/  Edge Function da Central de IA: o que envolve a chave (conectar, catálogo, testar)
   functions/_shared/ai/   GATEWAY DE IA para todas as Edge Functions (hexagonal: domínio, portas, provedores)
-  tests/               pgTAP: controle de acesso, quadros, comercial e Central de IA
+  functions/board-share/  Edge Function do compartilhamento de quadros (+ rules.ts puro e testado)
+  tests/               pgTAP: controle de acesso, quadros, compartilhamento, comercial e Central de IA
 ```
 
 ## Regra de dependência (verificada por `npm run check:architecture`)
@@ -58,6 +60,17 @@ infrastructure┘
 - `@/shared/ui` é o único caminho para componentes visuais.
 
 Benefício prático: os casos de uso e as telas de acesso são testados com fakes em memória (`testing/fakes.ts`), sem Docker nem rede.
+
+### Quadro compartilhado com alguém de fora da equipe
+
+Uma pessoa (cliente, sócio, parceiro) entra com login próprio e vê **somente os quadros em que foi incluída**, em modo leitura, e **comenta** nos cards. Não cria, move nem edita nada. Quem compartilhou é avisado de tudo o que ela faz.
+
+- **Papel `collaborator`**: nenhuma funcionalidade do painel (o padrão do papel é 0 e a constraint `profiles_collaborator_no_permissions` impede ajuste individual). Não aparece em Usuários (a função `users` só lista a equipe) e `/painel` o devolve para `/quadros` (`RequireAudience`); a equipe que cai em `/quadros` volta ao painel. Isso só organiza a navegação: **quem decide é o banco**.
+- **`board_members`** liga pessoa e quadro e guarda `added_by`, `first_seen_at`, `last_seen_at` e `visits`. Só a função `board-share` (chave de serviço) cria e remove; o navegador marca a entrada pela RPC `board_visit` (única escrita que ele tem).
+- **Leitura por `board_level(quadro)`** = o maior entre a permissão global `quadros` e a participação (1 = ver e comentar). As políticas de _ver_ de quadros, colunas, rótulos, cards, responsáveis, checklist, comentários e histórico usam isso; **escrever segue só com a permissão global (nível 2)**, que o convidado não tem. Convidado desativado perde o acesso na hora (`profiles.active`). `board_people(quadro)` devolve a equipe e os participantes (para mostrar quem comentou) e nada de quadros alheios.
+- **Edge Function `board-share`** (exige `quadros` = editar; `rules.ts` puro e testado): `add` (convite por e-mail **ou** senha definida na hora), `list`, `remove`, `set_password`, `reset`. E-mail de quem é da equipe é recusado (ela já vê os quadros pelo painel). Tirar o último quadro bloqueia o login; incluir de novo reativa. Inclusão, remoção e troca de senha vão para `access_audit_log`. O perfil nasce `staff` (gatilho do Auth) e vira `collaborator` logo em seguida; se isso falhar, a conta é desfeita.
+- **Saber se entrou e quando**: a lista de participantes mostra _Convite pendente_, _Ainda não entrou_ ou _Já entrou_ (primeira e última visita, número de acessos; visitas separadas por mais de 30 min contam como novas).
+- **Notificações** (feature `notifications`, tabela `notifications`): o banco avisa **quem incluiu** o convidado (ou, se essa conta sumiu ou foi desativada, os superadmins) a cada **entrada** (na primeira vez e ao voltar depois de 3 h; recarregar não avisa) e a cada **comentário** do convidado. Comentário da equipe não gera aviso. O navegador só lê, marca como lida e apaga as próprias (`read_at` é a única coluna gravável); o link do aviso é montado no banco e a tela só segue caminhos `/painel/…`. O painel mostra o contador no menu (atualiza a cada minuto e ao voltar para a aba) e a lista em **Notificações**. Não há e-mail nem push: precisaria de um provedor de e-mail configurado.
 
 ## Permissões — fonte única no banco
 
@@ -87,7 +100,9 @@ Segue o recurso "Atividades" do projeto de referência, com estas decisões:
 - **Escritas sem permissão não dão erro no RLS** (afetam 0 linhas). O adaptador trata "nenhuma linha afetada" como falha (`fromWrite`), em vez de mostrar sucesso falso.
 - **Arrastar**: `domain/drag.ts` calcula coluna e posição (subindo entra antes do alvo; descendo, depois). A tela aplica a mudança na hora e reverte (`reload`) se o servidor recusar. Quem só vê recebe cards comuns (sem atributos de arrastável).
 - **Importar lista** (`ImportCardsPanel`, domínio `import-cards.ts` e `person-match.ts`): colar texto → separar com IA (Edge Function `ai-board-import`, uso `quadros.importar` na Central de IA) ou sem IA (`parseListLocal`, por linha) → **revisão obrigatória** → criar. A resposta da IA é JSON e nunca entra direto: `resolveAiItems` confere id de pessoa/coluna, prioridade, prazo (não aceita data passada) e título; nome escrito no lugar de id é reconhecido por aproximação e, se ambíguo, vira aviso. O servidor recebe só nomes das pessoas e títulos dos cards em aberto (para apontar repetidas). A criação usa a RPC `create_cards_bulk` (SECURITY INVOKER: RLS e os gatilhos de numeração/coluna/histórico valem; 1–100 itens; atômica). Corrige um defeito da referência: `resp` casava dentro de “resposta”.
-- **Fora desta rodada** (existem na referência): compartilhar quadro com colaboradores externos (papel `collaborator`, tabela `board_members` e Edge Function `board-share`), visão "Todos os cards", anexos de imagem e imagem de fundo (dependem de Storage).
+- **Todos os cards** (`/painel/quadros/todos`, `domain/all-cards.ts`): os cards de todos os quadros (não arquivados) num só lugar, para a visão geral das ações. Os quadros não têm as mesmas colunas, então as de mesmo nome (sem acento/caixa) são **reunidas** e ordenadas pela posição relativa média ("Backlog" à esquerda, "Concluído" à direita). Filtros: quadro (chips com andamento e atrasados), responsável, tipo, rótulo (por nome, juntando quadros), busca e subtarefas. Clicar num card abre o quadro dele com o card aberto (`?card=<id>`): a edição continua num só lugar.
+- **Compartilhar um quadro** (convidado de fora da equipe): ver abaixo.
+- **Fora desta rodada** (existem na referência): anexos de imagem e imagem de fundo (dependem de Storage).
 
 ## Comercial: clientes, propostas e contratos (features `clients`, `proposals`, `contracts`)
 

@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { displayName, PANEL_HOME, ROLE_LABELS, useAccess, useAuth } from '@/features/access-control'
+import { NotificationsLink } from '@/features/notifications'
 import type { FeatureManifest } from '@/shared/kernel/feature-manifest'
 import { Badge, BrandLogo, Button, Spinner } from '@/shared/ui'
 
@@ -103,6 +104,7 @@ export function WorkspaceLayout({ manifests }: { manifests: readonly FeatureMani
           <NavLink to={PANEL_HOME} end className="workspace__link">
             Início
           </NavLink>
+          <NotificationsLink className="workspace__link" />
           {groups.map(([group, items]) => (
             <div key={group} className="workspace__group">
               <p className="workspace__group-title">{group}</p>

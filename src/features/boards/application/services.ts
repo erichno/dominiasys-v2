@@ -1,3 +1,4 @@
+import type { BoardSharingUseCases } from './board-sharing-use-cases'
 import type { BoardUseCases } from './board-use-cases'
 import type { CardImportUseCases } from './card-import-use-cases'
 import type { CardUseCases } from './card-use-cases'
@@ -7,4 +8,5 @@ export interface BoardsServices {
   readonly boards: BoardUseCases
   readonly cards: CardUseCases
   readonly cardImport: CardImportUseCases
+  readonly sharing: BoardSharingUseCases
 }

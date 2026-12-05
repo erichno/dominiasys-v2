@@ -31,7 +31,7 @@ export type BoardScreenState =
  * Estado e ações da tela de um quadro. As mudanças são aplicadas na tela por funções puras do domínio e
  * confirmadas pelo servidor; quando o servidor recusa, a tela volta ao que o servidor tem (`reload`).
  */
-export function useBoardScreen(boardId: string) {
+export function useBoardScreen(boardId: string, options: { trackVisit?: boolean } = {}) {
   const { boards, cards, cardImport } = useBoards()
   const [state, setState] = useState<BoardScreenState>({ status: 'loading' })
   const [problem, setProblem] = useState<string | null>(null)
@@ -39,7 +39,7 @@ export function useBoardScreen(boardId: string) {
 
   useEffect(() => {
     let active = true
-    void Promise.all([boards.load(boardId), boards.people()]).then(([data, people]) => {
+    void Promise.all([boards.load(boardId), boards.people(boardId)]).then(([data, people]) => {
       if (!active) return
       if (!data.ok) return setState({ status: 'error', message: data.error.message })
       // Sem a lista de pessoas o quadro continua útil; só não dá para atribuir responsáveis.
@@ -49,6 +49,12 @@ export function useBoardScreen(boardId: string) {
       active = false
     }
   }, [boards, boardId, tick])
+
+  // Convidado: abrir o quadro registra a entrada (e avisa quem compartilhou). Uma vez por abertura da tela.
+  const trackVisit = options.trackVisit ?? false
+  useEffect(() => {
+    if (trackVisit) void boards.visit(boardId)
+  }, [boards, boardId, trackVisit])
 
   const reload = useCallback(() => setTick((value) => value + 1), [])
   const data = state.status === 'ready' ? state.data : null

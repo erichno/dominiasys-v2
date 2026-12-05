@@ -5,7 +5,7 @@ import { useBoards } from './boards-context'
 import { useLoad } from '@/shared/kernel/use-load'
 import { BOARD_TYPE_LABELS, EMPTY_BOARD_DRAFT, type BoardDraft, type BoardSummary } from '../domain/board'
 import { useAccess } from '@/features/access-control'
-import { Alert, Button, Card, Spinner } from '@/shared/ui'
+import { Alert, Button, buttonClassName, Card, Spinner } from '@/shared/ui'
 
 function NewBoard({ onCancel }: { onCancel: () => void }) {
   const { boards } = useBoards()
@@ -105,7 +105,12 @@ export default function BoardsPage() {
           <h1>Quadros</h1>
           <p className="bd-muted">Kanban e Scrum para organizar o trabalho da equipe.</p>
         </div>
-        {canEdit && !creating && <Button onClick={() => setCreating(true)}>Novo quadro</Button>}
+        <div className="ds-actions">
+          <Link to="/painel/quadros/todos" className={buttonClassName('secondary')}>
+            Todos os cards
+          </Link>
+          {canEdit && !creating && <Button onClick={() => setCreating(true)}>Novo quadro</Button>}
+        </div>
       </header>
 
       {problem && <Alert tone="danger">{problem}</Alert>}

@@ -1,4 +1,5 @@
 import type { BoardRepository } from './ports'
+import type { AllBoardsData } from '../domain/all-cards'
 import type { BoardData } from '../domain/board-data'
 import type { Board, BoardDraft, BoardSummary } from '../domain/board'
 import { DEFAULT_COLUMNS, nextColumnColor, type BoardColumn } from '../domain/column'
@@ -11,7 +12,10 @@ import type { Result } from '@/shared/kernel/result'
 export interface BoardUseCases {
   list(): Promise<Result<BoardSummary[]>>
   load(id: string): Promise<Result<BoardData>>
-  people(): Promise<Result<Person[]>>
+  loadAll(): Promise<Result<AllBoardsData>>
+  people(boardId?: string): Promise<Result<Person[]>>
+  /** Registra a entrada do convidado no quadro (erros são ignorados: contar visita nunca atrapalha a leitura). */
+  visit(boardId: string): Promise<void>
   /** Cria o quadro com as colunas sugeridas para o tipo; devolve o id. */
   create(draft: BoardDraft): Promise<Result<string>>
   update(id: string, draft: BoardDraft): Promise<Result<Board>>
@@ -29,7 +33,11 @@ export function createBoardUseCases(deps: { boards: BoardRepository }): BoardUse
   return {
     list: () => boards.listBoards(),
     load: (id) => boards.loadBoard(id),
-    people: () => boards.listPeople(),
+    loadAll: () => boards.loadAll(),
+    people: (boardId) => boards.listPeople(boardId),
+    async visit(boardId) {
+      await boards.recordVisit(boardId)
+    },
 
     async create(draft) {
       const parsed = parseBoardDraft(draft)

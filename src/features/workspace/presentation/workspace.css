@@ -300,3 +300,40 @@
     padding: 0;
   }
 }
+
+/* Área do convidado de quadro ----------------------------------------------------------------------- */
+.guest {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+.guest__bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3.5rem;
+  padding: 0.5rem var(--page-gutter);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-900);
+}
+.guest__user {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.guest__content {
+  min-width: 0;
+  padding: var(--page-gutter);
+  padding-bottom: max(var(--page-gutter), env(safe-area-inset-bottom));
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+}

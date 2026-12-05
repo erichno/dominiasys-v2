@@ -693,3 +693,92 @@ h2.bd-column__title {
 .bd-import__note--warn {
   color: #fcd34d;
 }
+
+/* Visão geral: todos os cards ----------------------------------------------------------------------- */
+.bd-boardchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.bd-boardchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.bd-boardchip i,
+.bd-card__board i {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 3px;
+  background: var(--board-color, var(--color-royal));
+}
+.bd-boardchip small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.bd-boardchip__late {
+  color: var(--color-danger);
+}
+.bd-card__board {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.bd-linkbutton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-link, inherit);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Compartilhar quadro ------------------------------------------------------------------------------- */
+.bd-share {
+  display: grid;
+  gap: 0.9rem;
+}
+.bd-share__form {
+  display: grid;
+  gap: 0.7rem;
+  max-width: 34rem;
+}
+.bd-share__pass {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+.bd-share__list {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bd-share__member {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-700);
+}
+.bd-share__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.bd-share__seen {
+  margin: 0;
+}
+.bd-share__password {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem;
+}

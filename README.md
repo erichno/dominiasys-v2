@@ -52,6 +52,10 @@ Para **produção**, defina `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` no term
 
 Menu **Trabalho → Quadros** (permissão `quadros`): quadros Kanban/Scrum com colunas editáveis, cards arrastáveis, tipos (tarefa, bug, melhoria, história com cards filhos), prioridade, prazo, vários responsáveis, rótulos, checklist, comentários e histórico, além de busca e filtros. Detalhes e decisões em [docs/arquitetura.md](docs/arquitetura.md#quadros-feature-boards).
 
+**Visão geral — Todos os cards.** Em **Quadros → Todos os cards** você vê os cards de todos os quadros juntos (colunas de mesmo nome reunidas), com filtros por quadro, responsável, tipo e rótulo e o andamento/atrasos de cada quadro. Clicar num card abre o quadro dele com o card aberto.
+
+**Compartilhar um quadro.** No quadro, **Compartilhar**: informe o e-mail (e o nome, se a pessoa ainda não tem conta) e escolha **convidar por e-mail** ou **definir uma senha** (há "Gerar senha"). A pessoa entra em `/login` e cai só nos quadros dela (`/quadros`): vê os cards em modo leitura e **comenta**; não vê nada do resto do sistema e não edita nada. Na lista "Quem tem acesso" você vê se ela já entrou, quando entrou pela primeira vez, o último acesso e quantas vezes, e pode redefinir a senha ou remover o acesso (sem nenhum quadro, o login dela é bloqueado). **Você é avisado** a cada entrada e a cada comentário dela, em **Notificações** (contador no menu). Precisa da função `board-share` publicada (`supabase functions deploy board-share`); o convite por e-mail só chega se o envio de e-mails do projeto Supabase estiver configurado — sem isso, use "definir senha" e passe o link e a senha à pessoa.
+
 **Importar lista (IA).** No quadro, **Importar lista**: cole as pendências (uma por linha, anotações de reunião, mensagens…) e escolha **Separar com IA** ou **Separar sem IA** (por linha; reconhece “Nome:”, “@nome”, prazos como 25/11 e “urgente”). Você **revisa** cada item — título, descrição, prioridade, coluna, prazo e responsáveis (reconhecidos pelos nomes das pessoas do quadro; nome ambíguo vira aviso, nunca palpite) —, desmarca ou remove o que não quiser, e só então **Criar N cards**; a criação é atômica (tudo ou nada). Pendência parecida com um card em aberto vem desmarcada, com aviso. Precisa de um modelo escolhido na Central de IA para o uso _Quadros: importar lista de pendências_ (ou no uso padrão) e da função `ai-board-import` publicada (`supabase functions deploy ai-board-import`); sem isso, “Separar sem IA” continua funcionando. Só os nomes das pessoas e os títulos dos cards em aberto vão para a IA.
 
 ## Comercial
@@ -116,7 +120,7 @@ Uso sem modelo próprio cai no padrão; trocar modelo, prompt ou preço na Centr
 3. **Authentication → Providers**: mantenha **Email habilitado** e desative **Allow new users to sign up**. ⚠️ Não desative o provedor de e-mail: isso impede o login de todos. (No `config.toml` local, `[auth.email] enable_signup` é o liga/desliga do _provedor_; o cadastro público é `[auth] enable_signup`.)
 4. **Authentication → URL Configuration**: cadastre a URL de produção (e `http://localhost:5173`) em Site URL / Redirect URLs — o convite e a recuperação de senha voltam para `/definir-senha`.
 5. Política de senha: mínimo de 10 caracteres (alinhado a `PASSWORD_MIN_LENGTH` no front e às regras da função).
-6. `supabase secrets set ALLOWED_ORIGINS=https://<dominio-de-producao>` e `supabase functions deploy users ai-settings ai-transcribe ai-template ai-board-import`.
+6. `supabase secrets set ALLOWED_ORIGINS=https://<dominio-de-producao>` e `supabase functions deploy users ai-settings ai-transcribe ai-template ai-board-import board-share`.
 7. SMTP próprio (o e-mail padrão do Supabase é limitado e só serve para testes).
 8. Crie o primeiro superadmin (acima) e **ative 2FA** quando a feature existir (ver "Próximos passos").
 
@@ -158,7 +162,7 @@ O `check:architecture` impede importar `provisional` de qualquer outro lugar, en
 - **2FA (TOTP) obrigatório para superadmin/admin** — o reference tem `mfa_blocked()` em `perm_level`; não foi portado aqui.
 - Tela de leitura da trilha de auditoria (os dados já são gravados).
 - Comercial: área do cliente (aprovar proposta e assinar online), assinatura eletrônica, editor rico/importação de .docx, cobrança/pagamentos e ficha pública com anexos (ver docs/arquitetura.md).
-- Quadros: compartilhar com colaboradores externos, visão "Todos os cards", anexos e imagem de fundo (ver docs/arquitetura.md).
+- Quadros: anexos e imagem de fundo (ver docs/arquitetura.md). Compartilhamento: acesso de edição para convidados e avisos por e-mail.
 - Substituir `provisional` pelo pacote do design system e o logo pelo vetorial.
 - Canais oficiais de contato: defina `VITE_CONTACT_URL` (o portfólio marca como pendente "inserir antes da distribuição comercial").
 - O bundle inicial (~150 kB gzip) inclui o cliente Supabase mesmo na página pública; se o desempenho da landing virar prioridade, carregue `AuthProvider`/composição sob demanda nas rotas não públicas.

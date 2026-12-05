@@ -11,6 +11,8 @@ import type { CompanyServices } from '@/features/company'
 import { createSupabaseCompany } from '@/features/company/infrastructure'
 import type { ContractsServices } from '@/features/contracts'
 import { createSupabaseContracts } from '@/features/contracts/infrastructure'
+import type { NotificationsServices } from '@/features/notifications'
+import { createSupabaseNotifications } from '@/features/notifications/infrastructure'
 import type { ProposalsServices } from '@/features/proposals'
 import { createSupabaseProposals } from '@/features/proposals/infrastructure'
 import type { TemplateAssistantServices } from '@/features/template-assistant'
@@ -26,6 +28,7 @@ export interface AppServices {
   readonly contracts: ContractsServices
   readonly company: CompanyServices
   readonly templateAssistant: TemplateAssistantServices
+  readonly notifications: NotificationsServices
 }
 
 /**
@@ -43,5 +46,6 @@ export function composeServices(config: AppConfig, appOrigin: string): AppServic
     contracts: createSupabaseContracts(client),
     company: createSupabaseCompany(client),
     templateAssistant: createSupabaseTemplateAssistant(client),
+    notifications: createSupabaseNotifications(client),
   }
 }

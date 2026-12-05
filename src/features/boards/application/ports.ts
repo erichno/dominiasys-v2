@@ -1,3 +1,4 @@
+import type { AllBoardsData } from '../domain/all-cards'
 import type { BoardData } from '../domain/board-data'
 import type { Board, BoardDraft, BoardSummary } from '../domain/board'
 import type { Card, CardChanges, CardType } from '../domain/card'
@@ -7,6 +8,7 @@ import type { BoardColumn, ColumnSeed } from '../domain/column'
 import type { CardComment } from '../domain/comment'
 import type { BoardLabel } from '../domain/label'
 import type { ImportContext, NewImportedCard } from '../domain/import-cards'
+import type { BoardMember, ShareCommand } from '../domain/sharing'
 import type { Person } from '../domain/person'
 import type { Result } from '@/shared/kernel/result'
 
@@ -24,8 +26,15 @@ export interface NewColumn {
 export interface BoardRepository {
   listBoards(): Promise<Result<BoardSummary[]>>
   loadBoard(id: string): Promise<Result<BoardData>>
-  /** Quem pode ser responsável de um card (quem tem acesso aos quadros). */
-  listPeople(): Promise<Result<Person[]>>
+  /** Todos os quadros (não arquivados) que a pessoa enxerga, com colunas, rótulos e cards, para a visão geral. */
+  loadAll(): Promise<Result<AllBoardsData>>
+  /**
+   * Quem pode ser responsável de um card (quem tem acesso aos quadros). Com o quadro, vêm também os convidados
+   * dele — para mostrar o nome de quem comentou.
+   */
+  listPeople(boardId?: string): Promise<Result<Person[]>>
+  /** O convidado abriu o quadro: o servidor registra a visita e avisa quem compartilhou. Sem efeito para a equipe. */
+  recordVisit(boardId: string): Promise<Result<void>>
   /** Cria o quadro já com as colunas iniciais; devolve o id. */
   createBoard(draft: BoardDraft, columns: readonly ColumnSeed[]): Promise<Result<string>>
   updateBoard(id: string, draft: BoardDraft): Promise<Result<Board>>
@@ -74,4 +83,15 @@ export interface CardRepository {
 export interface CardImportGateway {
   /** Itens como a IA os devolveu (ainda não conferidos contra o quadro). */
   suggest(text: string, context: ImportContext): Promise<Result<unknown[]>>
+}
+
+/** Compartilhar um quadro com alguém de fora da equipe (feito no servidor: criar login exige chave de serviço). */
+export interface BoardSharingGateway {
+  list(boardId: string): Promise<Result<BoardMember[]>>
+  /** Devolve se o login foi criado agora e se foi por convite de e-mail. */
+  add(boardId: string, command: ShareCommand): Promise<Result<{ created: boolean; invited: boolean }>>
+  /** `blocked`: era o último quadro da pessoa e o login dela foi bloqueado. */
+  remove(boardId: string, userId: string): Promise<Result<{ blocked: boolean }>>
+  setPassword(boardId: string, userId: string, password: string): Promise<Result<void>>
+  sendPasswordReset(boardId: string, userId: string): Promise<Result<void>>
 }

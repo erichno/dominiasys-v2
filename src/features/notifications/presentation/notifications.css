@@ -1,0 +1,79 @@
+/* Notificações: só tokens do design system (var(--...)). */
+.nt-page {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.nt-page__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.nt-page__head h1 {
+  font-size: 1.75rem;
+}
+.nt-muted {
+  margin: 0;
+  color: var(--text-muted);
+}
+.nt-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface-800);
+}
+.nt-item[data-unread] {
+  background: var(--surface-700);
+}
+.nt-item__main {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1 1 18rem;
+}
+.nt-item__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+.nt-item__body {
+  overflow-wrap: anywhere;
+}
+.nt-item__when {
+  font-size: 0.8rem;
+}
+.nt-dot {
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--color-royal);
+}
+.nt-badge {
+  margin-left: auto;
+  min-width: 1.4rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--color-royal);
+  color: var(--text-strong);
+  font: 700 0.75rem/1.4rem var(--font-display);
+  text-align: center;
+}

@@ -1,10 +1,12 @@
 // Adaptadores EM MEMÓRIA das portas — o que a arquitetura hexagonal permite: testar casos de uso e telas
 // sem Supabase, sem rede e sem Docker.
+import { createBoardSharingUseCases } from '../application/board-sharing-use-cases'
 import { createBoardUseCases } from '../application/board-use-cases'
 import { createCardImportUseCases } from '../application/card-import-use-cases'
 import { createCardUseCases } from '../application/card-use-cases'
 import type {
   BoardRepository,
+  BoardSharingGateway,
   CardImportGateway,
   CardRepository,
   NewCard,
@@ -13,6 +15,7 @@ import type {
 import type { BoardsServices } from '../application/services'
 import type { CardActivity } from '../domain/activity'
 import type { Board, BoardDraft, BoardSummary } from '../domain/board'
+import type { AllBoardsData } from '../domain/all-cards'
 import type { BoardData } from '../domain/board-data'
 import type { Card, CardChanges } from '../domain/card'
 import type { ChecklistItem } from '../domain/checklist'
@@ -20,6 +23,7 @@ import type { BoardColumn, ColumnSeed } from '../domain/column'
 import type { CardComment } from '../domain/comment'
 import type { BoardLabel } from '../domain/label'
 import type { ImportContext, NewImportedCard } from '../domain/import-cards'
+import type { BoardMember, ShareCommand } from '../domain/sharing'
 import type { Person } from '../domain/person'
 import { appError, err, ok, okVoid, type Result } from '@/shared/kernel/result'
 
@@ -81,6 +85,8 @@ const failure = () => err(appError('forbidden', 'Você não tem permissão para 
 /** Repositório de quadros em memória. `failWith` faz a próxima chamada falhar (para testar o caminho de erro). */
 export class InMemoryBoardRepository implements BoardRepository {
   data: BoardData
+  /** Outros quadros que a pessoa enxerga (só entram na visão geral). */
+  others: BoardData[] = []
   people: Person[]
   readonly calls: string[] = []
   fail = false
@@ -113,9 +119,27 @@ export class InMemoryBoardRepository implements BoardRepository {
       : err(appError('board-not-found', 'Quadro não encontrado.'))
   }
 
-  async listPeople() {
-    const denied = this.record('listPeople')
+  async loadAll(): Promise<Result<AllBoardsData>> {
+    const denied = this.record('loadAll')
+    if (!denied.ok) return denied
+    const all = [this.data, ...this.others]
+    return ok({
+      boards: all.map((d) => d.board),
+      columns: all.flatMap((d) => d.columns),
+      labels: all.flatMap((d) => d.labels),
+      cards: all.flatMap((d) => d.cards),
+      cardLabels: Object.assign({}, ...all.map((d) => d.cardLabels)),
+      cardAssignees: Object.assign({}, ...all.map((d) => d.cardAssignees)),
+    })
+  }
+
+  async listPeople(boardId?: string) {
+    const denied = this.record(boardId ? `listPeople:${boardId}` : 'listPeople')
     return denied.ok ? ok(this.people) : denied
+  }
+
+  async recordVisit(boardId: string) {
+    return this.record(`recordVisit:${boardId}`)
   }
 
   async createBoard(draft: BoardDraft, columns: readonly ColumnSeed[]) {
@@ -264,15 +288,75 @@ export class InMemoryCardImportGateway implements CardImportGateway {
   }
 }
 
+/** Compartilhamento em memória: guarda os participantes e registra o que foi pedido. */
+export class InMemoryBoardSharingGateway implements BoardSharingGateway {
+  members: BoardMember[] = []
+  readonly calls: string[] = []
+  /** Erro devolvido pela próxima chamada (ex.: e-mail de quem é da equipe). */
+  failWith: string | null = null
+  private sequence = 0
+
+  private denied(call: string): Result<never> | null {
+    this.calls.push(call)
+    if (this.failWith === null) return null
+    const message = this.failWith
+    this.failWith = null
+    return err(appError('http-409', message))
+  }
+
+  async list(boardId: string): Promise<Result<BoardMember[]>> {
+    return this.denied(`list:${boardId}`) ?? ok(this.members)
+  }
+
+  async add(boardId: string, command: ShareCommand) {
+    const denied = this.denied(
+      `add:${boardId}:${command.email}:${command.name ?? ''}:${command.password ? 'senha' : 'convite'}`,
+    )
+    if (denied) return denied
+    this.members = [
+      ...this.members,
+      {
+        userId: `guest-${++this.sequence}`,
+        name: command.name,
+        email: command.email,
+        active: true,
+        invitePending: command.password === null,
+        addedAt: '2026-12-05T10:00:00Z',
+        firstSeenAt: null,
+        lastSeenAt: null,
+        visits: 0,
+      },
+    ]
+    return ok({ created: true, invited: command.password === null })
+  }
+
+  async remove(boardId: string, userId: string) {
+    const denied = this.denied(`remove:${boardId}:${userId}`)
+    if (denied) return denied
+    this.members = this.members.filter((member) => member.userId !== userId)
+    return ok({ blocked: true })
+  }
+
+  async setPassword(boardId: string, userId: string, password: string): Promise<Result<void>> {
+    return this.denied(`setPassword:${boardId}:${userId}:${password}`) ?? okVoid
+  }
+
+  async sendPasswordReset(boardId: string, userId: string): Promise<Result<void>> {
+    return this.denied(`reset:${boardId}:${userId}`) ?? okVoid
+  }
+}
+
 /** Monta os serviços sobre repositórios em memória, devolvendo também os repositórios para inspeção. */
 export function createFakeBoards(data: BoardData = boardData(), people: Person[] = []) {
   const boards = new InMemoryBoardRepository(data, people)
   const cards = new InMemoryCardRepository()
   const importer = new InMemoryCardImportGateway()
+  const sharing = new InMemoryBoardSharingGateway()
   const services: BoardsServices = {
     boards: createBoardUseCases({ boards }),
     cards: createCardUseCases({ cards }),
     cardImport: createCardImportUseCases({ gateway: importer, cards }),
+    sharing: createBoardSharingUseCases({ gateway: sharing }),
   }
-  return { services, boards, cards, importer }
+  return { services, boards, cards, importer, sharing }
 }

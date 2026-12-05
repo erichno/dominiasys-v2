@@ -10,6 +10,7 @@ export const boardsManifest = defineFeature({
   nav: [{ to: '/painel/quadros', label: 'Quadros' }],
   routes: [
     { path: 'quadros', component: lazy(() => import('./presentation/BoardsPage')) },
+    { path: 'quadros/todos', component: lazy(() => import('./presentation/AllCardsPage')) },
     { path: 'quadros/:id', component: lazy(() => import('./presentation/BoardPage')) },
   ],
 })

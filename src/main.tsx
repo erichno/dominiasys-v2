@@ -10,6 +10,7 @@ import { BoardsProvider } from '@/features/boards'
 import { ClientsProvider } from '@/features/clients'
 import { CompanyProvider } from '@/features/company'
 import { ContractsProvider } from '@/features/contracts'
+import { NotificationsProvider } from '@/features/notifications'
 import { ProposalsProvider } from '@/features/proposals'
 import { TemplateAssistantProvider } from '@/features/template-assistant'
 import './shared/ui' // tokens e estilos do design system (provisório)
@@ -44,7 +45,9 @@ if (!configResult.ok) {
                   <ContractsProvider services={services.contracts}>
                     <CompanyProvider services={services.company}>
                       <TemplateAssistantProvider services={services.templateAssistant}>
-                        <App contactUrl={configResult.config.contactUrl} />
+                        <NotificationsProvider services={services.notifications}>
+                          <App contactUrl={configResult.config.contactUrl} />
+                        </NotificationsProvider>
                       </TemplateAssistantProvider>
                     </CompanyProvider>
                   </ContractsProvider>
