@@ -272,6 +272,75 @@ describe('painel do card', () => {
     expect(fake.cards.calls).toContain('addComment:Vou olhar hoje')
   })
 
+  it('anexos: envia vários arquivos, lista com tipo e tamanho e registra no card', async () => {
+    const { fake, drawer } = await openCard()
+    expect(await within(drawer).findByText('Nenhum anexo.')).toBeInTheDocument()
+    const input = within(drawer).getByLabelText('Escolher arquivos para anexar')
+    await userEvent.upload(input, [
+      new File([new Uint8Array(2048)], 'Orçamento.xlsx', { type: '' }),
+      new File(['x'], 'foto.png', { type: 'image/png' }),
+    ])
+    expect(await within(drawer).findByText('Orçamento.xlsx')).toBeInTheDocument()
+    expect(within(drawer).getByText('foto.png')).toBeInTheDocument()
+    expect(within(drawer).getByText(/Planilha · 2 KB/)).toBeInTheDocument()
+    expect(fake.attachments.calls).toEqual(
+      expect.arrayContaining(['upload:c1:Orçamento.xlsx', 'upload:c1:foto.png']),
+    )
+    expect(within(drawer).getByRole('heading', { name: /Anexos/ })).toHaveTextContent('2')
+  })
+
+  it('anexos: arquivo vazio é recusado com mensagem, sem enviar', async () => {
+    const { fake, drawer } = await openCard()
+    await userEvent.upload(
+      await within(drawer).findByLabelText('Escolher arquivos para anexar'),
+      new File([], 'vazio.txt', { type: 'text/plain' }),
+    )
+    expect(await within(drawer).findByText('“vazio.txt” está vazio.')).toBeInTheDocument()
+    expect(fake.attachments.calls.filter((call) => call.startsWith('upload'))).toEqual([])
+  })
+
+  it('anexos: remove depois de confirmar', async () => {
+    const { fake, drawer } = await openCard()
+    await userEvent.upload(
+      await within(drawer).findByLabelText('Escolher arquivos para anexar'),
+      new File(['x'], 'contrato.pdf', { type: 'application/pdf' }),
+    )
+    await userEvent.click(await within(drawer).findByRole('button', { name: 'Remover contrato.pdf' }))
+    await waitFor(() => expect(within(drawer).queryByText('contrato.pdf')).not.toBeInTheDocument())
+    expect(fake.attachments.calls).toContain('remove:att-1')
+  })
+
+  it('anexos: quem só vê abre e baixa, mas não envia nem remove', async () => {
+    const fake = createFakeBoards(DATA, [person('user-1', 'Maria Souza')])
+    await fake.services.attachments.add('c1', new File(['x'], 'ata.docx'), [])
+    const access = fakeServices({
+      auth: new FakeAuthGateway(session()),
+      access: new FakeAccessRepository(accessContext('staff', { quadros: 1 })),
+    })
+    render(
+      <AuthProvider services={access.services}>
+        <AiCenterProvider services={aiCenter(false)}>
+          <BoardsProvider services={fake.services}>
+            <MemoryRouter initialEntries={['/painel/quadros/board-1']}>
+              <Routes>
+                <Route element={<ProtectedRoute />}>
+                  <Route path="/painel/quadros/:id" element={<BoardPage />} />
+                </Route>
+              </Routes>
+            </MemoryRouter>
+          </BoardsProvider>
+        </AiCenterProvider>
+      </AuthProvider>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /Corrigir login/ }))
+    const drawer = await screen.findByRole('dialog', { name: 'Card #1' })
+    expect(await within(drawer).findByText('ata.docx')).toBeInTheDocument()
+    expect(within(drawer).getByRole('button', { name: 'Abrir ata.docx' })).toBeInTheDocument()
+    expect(within(drawer).getByRole('button', { name: 'Baixar ata.docx' })).toBeInTheDocument()
+    expect(within(drawer).queryByRole('button', { name: 'Anexar arquivos' })).not.toBeInTheDocument()
+    expect(within(drawer).queryByRole('button', { name: 'Remover ata.docx' })).not.toBeInTheDocument()
+  })
+
   it('exclui o card depois de confirmar', async () => {
     const { fake, drawer } = await openCard()
     await userEvent.click(within(drawer).getByRole('button', { name: 'Excluir card' }))

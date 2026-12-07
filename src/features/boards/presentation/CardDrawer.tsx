@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ActivityTab } from './ActivityTab'
 import { AssigneePicker } from './AssigneePicker'
+import { AttachmentsSection } from './AttachmentsSection'
 import { ChecklistSection } from './ChecklistSection'
 import { CommentsTab } from './CommentsTab'
 import { LabelPicker } from './LabelPicker'
@@ -193,6 +194,7 @@ export function CardDrawer({ card, data, people, canEdit, actions, onOpenCard, o
               onOpenCard={onOpenCard}
             />
             <ChecklistSection cardId={card.id} canEdit={canEdit} />
+            <AttachmentsSection cardId={card.id} people={people} canEdit={canEdit} />
 
             {canEdit && (
               <Button variant="danger" onClick={() => void remove()}>

@@ -3,6 +3,7 @@ import type { BoardData } from '../domain/board-data'
 import type { Board, BoardDraft, BoardSummary } from '../domain/board'
 import type { Card, CardChanges, CardType } from '../domain/card'
 import type { CardActivity } from '../domain/activity'
+import type { CardAttachment } from '../domain/attachment'
 import type { ChecklistItem } from '../domain/checklist'
 import type { BoardColumn, ColumnSeed } from '../domain/column'
 import type { CardComment } from '../domain/comment'
@@ -77,6 +78,18 @@ export interface CardRepository {
   deleteComment(id: string): Promise<Result<void>>
 
   listActivity(cardId: string): Promise<Result<CardActivity[]>>
+}
+
+/** Arquivos anexados aos cards: o conteúdo fica no armazenamento e os dados na tabela de anexos. */
+export interface AttachmentRepository {
+  list(cardId: string): Promise<Result<CardAttachment[]>>
+  /** Envia o arquivo e registra o anexo; se o registro falhar, o arquivo enviado é desfeito. */
+  upload(cardId: string, file: File): Promise<Result<CardAttachment>>
+  remove(attachment: CardAttachment): Promise<Result<void>>
+  /** Endereço temporário (assinado) para abrir o arquivo ou, com `download`, baixá-lo com o nome original. */
+  link(attachment: CardAttachment, mode: 'open' | 'download'): Promise<Result<string>>
+  /** Apaga só os arquivos (o card e os registros já se foram). Melhor esforço: nunca falha para quem chama. */
+  discardFiles(attachments: readonly CardAttachment[]): Promise<void>
 }
 
 /** A IA (no servidor) lê uma lista de pendências e PROPÕE itens; quem confere e cria é a aplicação. */

@@ -1,10 +1,12 @@
 // Adaptadores EM MEMÓRIA das portas — o que a arquitetura hexagonal permite: testar casos de uso e telas
 // sem Supabase, sem rede e sem Docker.
+import { createAttachmentUseCases } from '../application/attachment-use-cases'
 import { createBoardSharingUseCases } from '../application/board-sharing-use-cases'
 import { createBoardUseCases } from '../application/board-use-cases'
 import { createCardImportUseCases } from '../application/card-import-use-cases'
 import { createCardUseCases } from '../application/card-use-cases'
 import type {
+  AttachmentRepository,
   BoardRepository,
   BoardSharingGateway,
   CardImportGateway,
@@ -14,6 +16,7 @@ import type {
 } from '../application/ports'
 import type { BoardsServices } from '../application/services'
 import type { CardActivity } from '../domain/activity'
+import { attachmentPath, mimeTypeOf, type CardAttachment } from '../domain/attachment'
 import type { Board, BoardDraft, BoardSummary } from '../domain/board'
 import type { AllBoardsData } from '../domain/all-cards'
 import type { BoardData } from '../domain/board-data'
@@ -274,6 +277,58 @@ export class InMemoryCardRepository implements CardRepository {
   }
 }
 
+/** Anexos em memória: guarda os registros e anota o que foi pedido (inclusive os arquivos apagados). */
+export class InMemoryAttachmentRepository implements AttachmentRepository {
+  items: CardAttachment[] = []
+  readonly calls: string[] = []
+  fail = false
+  private sequence = 0
+
+  private record(call: string): Result<void> {
+    this.calls.push(call)
+    return this.fail ? failure() : okVoid
+  }
+
+  async list(cardId: string) {
+    const denied = this.record(`list:${cardId}`)
+    return denied.ok ? ok(this.items.filter((item) => item.cardId === cardId)) : denied
+  }
+
+  async upload(cardId: string, file: File): Promise<Result<CardAttachment>> {
+    const denied = this.record(`upload:${cardId}:${file.name}`)
+    if (!denied.ok) return denied
+    const id = `att-${++this.sequence}`
+    const created: CardAttachment = {
+      id,
+      cardId,
+      fileName: file.name,
+      mimeType: mimeTypeOf(file.type),
+      sizeBytes: file.size,
+      path: attachmentPath(cardId, id, file.name),
+      uploadedBy: 'user-1',
+      createdAt: '2026-12-13T12:00:00Z',
+    }
+    this.items = [...this.items, created]
+    return ok(created)
+  }
+
+  async remove(attachment: CardAttachment) {
+    const denied = this.record(`remove:${attachment.id}`)
+    if (!denied.ok) return denied
+    this.items = this.items.filter((item) => item.id !== attachment.id)
+    return okVoid
+  }
+
+  async link(attachment: CardAttachment, mode: 'open' | 'download'): Promise<Result<string>> {
+    const denied = this.record(`link:${attachment.id}:${mode}`)
+    return denied.ok ? ok(`https://files.test/${attachment.path}?${mode}`) : denied
+  }
+
+  async discardFiles(attachments: readonly CardAttachment[]) {
+    this.calls.push(`discardFiles:${attachments.map((item) => item.id).join(',')}`)
+  }
+}
+
 /** Gateway de IA em memória: devolve os itens configurados (ou a falha) e guarda o que lhe foi pedido. */
 export class InMemoryCardImportGateway implements CardImportGateway {
   items: unknown[] = []
@@ -352,11 +407,13 @@ export function createFakeBoards(data: BoardData = boardData(), people: Person[]
   const cards = new InMemoryCardRepository()
   const importer = new InMemoryCardImportGateway()
   const sharing = new InMemoryBoardSharingGateway()
+  const attachments = new InMemoryAttachmentRepository()
   const services: BoardsServices = {
     boards: createBoardUseCases({ boards }),
-    cards: createCardUseCases({ cards }),
+    cards: createCardUseCases({ cards, attachments }),
+    attachments: createAttachmentUseCases({ attachments }),
     cardImport: createCardImportUseCases({ gateway: importer, cards }),
     sharing: createBoardSharingUseCases({ gateway: sharing }),
   }
-  return { services, boards, cards, importer, sharing }
+  return { services, boards, cards, importer, sharing, attachments }
 }

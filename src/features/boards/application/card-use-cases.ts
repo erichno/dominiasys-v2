@@ -1,4 +1,4 @@
-import type { CardRepository } from './ports'
+import type { AttachmentRepository, CardRepository } from './ports'
 import type { CardActivity } from '../domain/activity'
 import { diffIds, validateCardChanges, checkParent } from '../domain/card-rules'
 import type { Card, CardChanges, CardType } from '../domain/card'
@@ -44,8 +44,11 @@ export interface CardUseCases {
   activity(cardId: string): Promise<Result<CardActivity[]>>
 }
 
-export function createCardUseCases(deps: { cards: CardRepository }): CardUseCases {
-  const { cards } = deps
+export function createCardUseCases(deps: {
+  cards: CardRepository
+  attachments: AttachmentRepository
+}): CardUseCases {
+  const { cards, attachments } = deps
   return {
     async create(command, boardCards) {
       const title = parseCardTitle(command.title)
@@ -74,7 +77,13 @@ export function createCardUseCases(deps: { cards: CardRepository }): CardUseCase
     },
 
     move: (plan) => cards.updateCard(plan.cardId, { columnId: plan.columnId, position: plan.position }),
-    remove: (id) => cards.deleteCard(id),
+    /** Os anexos vão junto com o card (em cascata no banco); os arquivos só saem depois de o card ter sido apagado. */
+    async remove(id) {
+      const files = await attachments.list(id)
+      const removed = await cards.deleteCard(id)
+      if (removed.ok && files.ok) await attachments.discardFiles(files.value)
+      return removed
+    },
     setLabel: (cardId, labelId, on) => cards.setCardLabel(cardId, labelId, on),
 
     async setAssignees(cardId, next, current) {
