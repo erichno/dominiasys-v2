@@ -1,10 +1,20 @@
 import { useRef, useState, type DragEvent } from 'react'
 import { AttachmentRow } from './AttachmentRow'
+import { downloadAttachment } from './attachment-links'
+import { ImageViewer } from './ImageViewer'
+import { useImageUrls } from './use-image-urls'
 import { useBoards } from './boards-context'
 import { useLoad } from '@/shared/kernel/use-load'
-import { MAX_ATTACHMENT_BYTES, formatFileSize, type CardAttachment } from '../domain/attachment'
+import {
+  MAX_ATTACHMENT_BYTES,
+  canPreviewInline,
+  formatFileSize,
+  type CardAttachment,
+} from '../domain/attachment'
 import { personName, type Person } from '../domain/person'
 import { Alert, Spinner } from '@/shared/ui'
+
+const NONE: readonly CardAttachment[] = []
 
 interface AttachmentsSectionProps {
   cardId: string
@@ -21,11 +31,14 @@ export function AttachmentsSection({ cardId, people, canEdit }: AttachmentsSecti
   const [removing, setRemoving] = useState<string | null>(null)
   const [errors, setErrors] = useState<string[]>([])
   const [dragging, setDragging] = useState(false)
+  const [viewing, setViewing] = useState<number | null>(null)
   const picker = useRef<HTMLInputElement>(null)
+  const imageUrls = useImageUrls(state.status === 'ready' ? state.value : NONE)
 
   if (state.status === 'loading') return <Spinner />
   if (state.status === 'error') return <Alert tone="danger">{state.message}</Alert>
   const items = state.value
+  const images = items.filter((item) => canPreviewInline(item.fileName, item.mimeType))
 
   /** Envia um por vez (a ordem da lista e o limite do card dependem do anterior). */
   async function upload(files: readonly File[]) {
@@ -53,6 +66,12 @@ export function AttachmentsSection({ cardId, people, canEdit }: AttachmentsSecti
       mutate((current) => current.filter((item) => item.id !== attachment.id))
       setErrors([])
     } else setErrors([result.error.message])
+  }
+
+  async function download(id: string) {
+    const attachment = items.find((item) => item.id === id)
+    const message = attachment ? await downloadAttachment(attachments, attachment) : null
+    if (message) setErrors([message])
   }
 
   function onDrop(event: DragEvent) {
@@ -120,6 +139,12 @@ export function AttachmentsSection({ cardId, people, canEdit }: AttachmentsSecti
             <AttachmentRow
               key={attachment.id}
               attachment={attachment}
+              thumbnail={imageUrls[attachment.id]}
+              onPreview={
+                images.some((image) => image.id === attachment.id)
+                  ? () => setViewing(images.findIndex((image) => image.id === attachment.id))
+                  : undefined
+              }
               uploader={personName(people.find((person) => person.id === attachment.uploadedBy))}
               canEdit={canEdit}
               busy={removing === attachment.id}
@@ -128,6 +153,16 @@ export function AttachmentsSection({ cardId, people, canEdit }: AttachmentsSecti
             />
           ))}
         </ul>
+      )}
+
+      {viewing !== null && images.length > 0 && (
+        <ImageViewer
+          images={images.map((image) => ({ id: image.id, name: image.fileName, url: imageUrls[image.id] }))}
+          index={Math.min(viewing, images.length - 1)}
+          onIndexChange={setViewing}
+          onClose={() => setViewing(null)}
+          onDownload={(id) => void download(id)}
+        />
       )}
     </section>
   )

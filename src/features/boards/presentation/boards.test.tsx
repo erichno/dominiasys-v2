@@ -310,6 +310,45 @@ describe('painel do card', () => {
     expect(fake.attachments.calls).toContain('remove:att-1')
   })
 
+  it('anexos: amplia a imagem e navega entre elas (setas, teclado, volta ao fim) sem fechar o painel', async () => {
+    const { drawer } = await openCard()
+    await userEvent.upload(await within(drawer).findByLabelText('Escolher arquivos para anexar'), [
+      new File(['1'], 'primeira.png', { type: 'image/png' }),
+      new File(['x'], 'contrato.pdf', { type: 'application/pdf' }),
+      new File(['2'], 'segunda.jpg', { type: 'image/jpeg' }),
+    ])
+    await userEvent.click(await within(drawer).findByRole('button', { name: 'Ampliar primeira.png' }))
+    const viewer = await screen.findByRole('dialog', { name: 'Imagem 1 de 2: primeira.png' })
+    expect(within(viewer).getByRole('img', { name: 'primeira.png' })).toHaveAttribute(
+      'src',
+      expect.stringContaining('primeira.png'),
+    )
+
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Próxima imagem' }))
+    expect(await screen.findByRole('dialog', { name: 'Imagem 2 de 2: segunda.jpg' })).toBeInTheDocument()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(await screen.findByRole('dialog', { name: 'Imagem 1 de 2: primeira.png' })).toBeInTheDocument()
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(await screen.findByRole('dialog', { name: 'Imagem 2 de 2: segunda.jpg' })).toBeInTheDocument()
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Imagem/ })).not.toBeInTheDocument())
+    expect(screen.getByRole('dialog', { name: 'Card #1' })).toBeInTheDocument()
+  })
+
+  it('anexos: com uma só imagem não há setas, e o botão fecha', async () => {
+    const { drawer } = await openCard()
+    await userEvent.upload(
+      await within(drawer).findByLabelText('Escolher arquivos para anexar'),
+      new File(['1'], 'unica.png', { type: 'image/png' }),
+    )
+    await userEvent.click(await within(drawer).findByRole('button', { name: 'Ampliar unica.png' }))
+    const viewer = await screen.findByRole('dialog', { name: 'Imagem 1 de 1: unica.png' })
+    expect(within(viewer).queryByRole('button', { name: 'Próxima imagem' })).not.toBeInTheDocument()
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Fechar imagem' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Imagem/ })).not.toBeInTheDocument())
+  })
+
   it('anexos: quem só vê abre e baixa, mas não envia nem remove', async () => {
     const fake = createFakeBoards(DATA, [person('user-1', 'Maria Souza')])
     await fake.services.attachments.add('c1', new File(['x'], 'ata.docx'), [])

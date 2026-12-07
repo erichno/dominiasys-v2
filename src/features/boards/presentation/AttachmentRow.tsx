@@ -1,19 +1,22 @@
-import { useEffect, useState } from 'react'
 import { useBoards } from './boards-context'
 import {
   ATTACHMENT_KIND_LABELS,
   attachmentKind,
-  canPreviewInline,
   fileBadge,
   formatFileSize,
   type CardAttachment,
 } from '../domain/attachment'
+import { downloadAttachment, openAttachment } from './attachment-links'
 import { Button } from '@/shared/ui'
 
 interface AttachmentRowProps {
   attachment: CardAttachment
   /** Quem enviou, já com o nome para mostrar. */
   uploader: string
+  /** Endereço da miniatura (só imagens), quando já chegou. */
+  thumbnail: string | undefined
+  /** Presente só nas imagens que podem ser ampliadas. */
+  onPreview: (() => void) | undefined
   canEdit: boolean
   busy: boolean
   onRemove: () => void
@@ -24,6 +27,8 @@ interface AttachmentRowProps {
 export function AttachmentRow({
   attachment,
   uploader,
+  thumbnail,
+  onPreview,
   canEdit,
   busy,
   onRemove,
@@ -32,47 +37,28 @@ export function AttachmentRow({
   const { attachments } = useBoards()
   const { fileName, mimeType } = attachment
   const kind = attachmentKind(fileName, mimeType)
-  const [thumbnail, setThumbnail] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!canPreviewInline(fileName, mimeType)) return
-    let active = true
-    void attachments.link(attachment, 'open').then((result) => {
-      if (active && result.ok) setThumbnail(result.value)
-    })
-    return () => {
-      active = false
-    }
-  }, [attachments, attachment, fileName, mimeType])
-
-  /**
-   * Abrir: a aba é aberta na hora do toque (o navegador do celular bloqueia janelas abertas depois de uma
-   * espera) e só então recebe o endereço assinado.
-   */
-  async function open() {
-    const tab = window.open('', '_blank')
-    const result = await attachments.link(attachment, 'open')
-    if (!result.ok) {
-      tab?.close()
-      return onError(result.error.message)
-    }
-    if (tab) {
-      tab.opener = null
-      tab.location.href = result.value
-    } else window.location.href = result.value
-  }
-
-  async function download() {
-    const result = await attachments.link(attachment, 'download')
-    if (result.ok) window.location.href = result.value
-    else onError(result.error.message)
+  async function run(action: typeof openAttachment) {
+    const message = await action(attachments, attachment)
+    if (message) onError(message)
   }
 
   return (
     <li className="bd-attach__item">
-      <span className={`bd-attach__thumb bd-attach__thumb--${kind}`} aria-hidden="true">
-        {thumbnail ? <img src={thumbnail} alt="" loading="lazy" /> : fileBadge(fileName)}
-      </span>
+      {thumbnail && onPreview ? (
+        <button
+          type="button"
+          className="bd-attach__thumb bd-attach__thumb--image"
+          onClick={onPreview}
+          aria-label={`Ampliar ${fileName}`}
+        >
+          <img src={thumbnail} alt="" loading="lazy" />
+        </button>
+      ) : (
+        <span className={`bd-attach__thumb bd-attach__thumb--${kind}`} aria-hidden="true">
+          {fileBadge(fileName)}
+        </span>
+      )}
       <div className="bd-attach__info">
         <strong className="bd-attach__name">{fileName}</strong>
         <span className="bd-muted">
@@ -83,13 +69,18 @@ export function AttachmentRow({
         </span>
       </div>
       <div className="bd-attach__actions">
-        <Button variant="secondary" size="sm" onClick={() => void open()} aria-label={`Abrir ${fileName}`}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => void run(openAttachment)}
+          aria-label={`Abrir ${fileName}`}
+        >
           Abrir
         </Button>
         <Button
           variant="secondary"
           size="sm"
-          onClick={() => void download()}
+          onClick={() => void run(downloadAttachment)}
           aria-label={`Baixar ${fileName}`}
         >
           Baixar

@@ -164,3 +164,7 @@ export const attachmentPath = (cardId: string, attachmentId: string, fileName: s
 
 /** Tipo enviado ao armazenamento: o do navegador ou, sem ele, o genérico. */
 export const mimeTypeOf = (type: string): string => (type.trim() === '' ? 'application/octet-stream' : type)
+
+/** Próxima posição ao navegar entre as imagens (`delta` = +1 / -1); dá a volta nas pontas. */
+export const stepIndex = (current: number, delta: number, length: number): number =>
+  length === 0 ? 0 : (((current + delta) % length) + length) % length

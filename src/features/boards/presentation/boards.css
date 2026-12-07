@@ -677,6 +677,86 @@ h2.bd-column__title {
   grid-column: 1 / -1;
 }
 
+/* Imagem ampliada (anexos). Fica acima do painel do card (z-index 40). */
+.bd-attach__thumb--image {
+  padding: 0;
+  border: 0;
+  cursor: zoom-in;
+}
+.bd-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: rgba(2, 8, 20, 0.99);
+  color: var(--text-strong);
+  outline: 0;
+  touch-action: pan-y;
+}
+.bd-viewer__bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.6rem 0.8rem;
+  padding-top: max(0.6rem, env(safe-area-inset-top));
+}
+.bd-viewer__title {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+}
+.bd-viewer__title strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bd-viewer__stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 0 0.5rem;
+  padding-bottom: max(0.8rem, env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+.bd-viewer__stage img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+.bd-viewer__stage.is-zoomed {
+  place-items: start;
+  overflow: auto;
+}
+.bd-viewer__stage.is-zoomed img {
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}
+.bd-viewer__nav {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 64px;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: rgba(2, 8, 20, 0.55);
+  color: inherit;
+  font: 400 2.2rem/1 var(--font-display);
+  cursor: pointer;
+}
+.bd-viewer__nav--prev {
+  left: 0.4rem;
+}
+.bd-viewer__nav--next {
+  right: 0.4rem;
+}
+
 /* Com mouse: controles compactos (o toque fica com os 44px da base). */
 @media (pointer: fine) {
   .bd-chip {

@@ -7,6 +7,7 @@ import {
   formatFileSize,
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS_PER_CARD,
+  stepIndex,
   storageFileName,
   validateUpload,
 } from './attachment'
@@ -114,5 +115,15 @@ describe('histórico de anexos', () => {
     expect(describeActivity({ ...entry, action: 'attachment_removed', newValue: 'a.pdf' })).toBe(
       'removeu o anexo “a.pdf”',
     )
+  })
+})
+
+describe('stepIndex', () => {
+  it('avança e volta, dando a volta nas pontas', () => {
+    expect(stepIndex(0, 1, 3)).toBe(1)
+    expect(stepIndex(2, 1, 3)).toBe(0)
+    expect(stepIndex(0, -1, 3)).toBe(2)
+    expect(stepIndex(0, 1, 1)).toBe(0)
+    expect(stepIndex(0, 1, 0)).toBe(0)
   })
 })
