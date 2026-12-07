@@ -1,35 +1,59 @@
 import { useState } from 'react'
-import type { ContractTemplateDraft } from '../domain/contract'
-import type { StarterTemplate } from '../domain/starter-template'
-import { PARAMS, VARIABLES } from '../domain/variables'
-import { ImportFromDocument, type TemplateSuggestion } from '@/features/template-assistant'
+import { ImportFromDocument } from './ImportFromDocument'
+import type { DocumentKind, TemplateSuggestion } from '../domain/template-assistant'
+import type { ParamDef, VariableDef } from '@/shared/kernel/template'
 import { Alert, Button, Card, TagLegend, TagTextArea, TextField } from '@/shared/ui'
 
-const GROUPS = [...new Set(VARIABLES.map((variable) => variable.group))]
+/** O que o editor altera num modelo; contratos e propostas têm o mesmo formato. */
+export interface TemplateEditorDraft {
+  readonly name: string
+  readonly description: string
+  readonly body: string
+  readonly active: boolean
+}
+
+export interface TemplateEditorProps<D extends TemplateEditorDraft, S extends { readonly name: string }> {
+  kind: DocumentKind
+  /** Variáveis e parâmetros que o tipo de documento aceita (catálogo clicável + destaque). */
+  catalog: readonly VariableDef[]
+  params: readonly ParamDef[]
+  initial: D
+  submitLabel: string
+  /** Devolve a mensagem de problema, ou `null` quando salvou. */
+  onSubmit: (draft: D) => Promise<string | null>
+  onCancel: () => void
+  activeLabel: string
+  textHint: string
+  rows?: number
+  /** Textos prontos oferecidos enquanto o modelo está em branco. */
+  starters?: readonly S[]
+  startersHint?: string
+  onUseStarter?: (starter: S) => void
+}
 
 /** Formulário do modelo, com o catálogo de variáveis (clique para inserir no cursor). */
-export function TemplateEditor({
+export function TemplateEditor<D extends TemplateEditorDraft, S extends { readonly name: string }>({
+  kind,
+  catalog,
+  params,
   initial,
   submitLabel,
   onSubmit,
   onCancel,
+  activeLabel,
+  textHint,
+  rows = 22,
   starters = [],
+  startersHint = 'Ou parta de um texto pronto:',
   onUseStarter,
-}: {
-  initial: ContractTemplateDraft
-  submitLabel: string
-  onSubmit: (draft: ContractTemplateDraft) => Promise<string | null>
-  onCancel: () => void
-  /** Textos prontos oferecidos enquanto o modelo está em branco. */
-  starters?: readonly StarterTemplate[]
-  onUseStarter?: (starter: StarterTemplate) => void
-}) {
+}: TemplateEditorProps<D, S>) {
   const [draft, setDraft] = useState(initial)
   const [cursor, setCursor] = useState(initial.body.length)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [highlight, setHighlight] = useState(false)
-  const set = (patch: Partial<ContractTemplateDraft>) => setDraft((current) => ({ ...current, ...patch }))
+  const set = (patch: Partial<TemplateEditorDraft>) => setDraft((current) => ({ ...current, ...patch }))
+  const groups = [...new Set(catalog.map((variable) => variable.group))]
 
   function insert(key: string) {
     const token = `{{${key}}}`
@@ -61,7 +85,7 @@ export function TemplateEditor({
   }
 
   return (
-    <Card className="ct-section">
+    <Card className="ta-editor">
       <h2>{submitLabel === 'Criar modelo' ? 'Novo modelo' : 'Editar modelo'}</h2>
       <div className="ds-form-grid">
         <TextField
@@ -79,35 +103,37 @@ export function TemplateEditor({
       </div>
       <label className="ds-check">
         <input type="checkbox" checked={draft.active} onChange={(e) => set({ active: e.target.checked })} />
-        Modelo ativo (aparece ao gerar contratos)
+        {activeLabel}
       </label>
 
-      <div className="ct-variables" aria-label="Variáveis disponíveis">
+      <div className="ta-variables" aria-label="Variáveis disponíveis">
         <p className="ds-muted">Clique para inserir a variável onde está o cursor:</p>
-        {GROUPS.map((group) => (
-          <div key={group} className="ct-variables__group">
+        {groups.map((group) => (
+          <div key={group} className="ta-variables__group">
             <strong>{group}</strong>
-            <div className="ct-variables__chips">
-              {VARIABLES.filter((variable) => variable.group === group).map((variable) => (
-                <button
-                  key={variable.key}
-                  type="button"
-                  className="ct-chip"
-                  title={variable.label}
-                  onClick={() => insert(variable.key)}
-                >
-                  {variable.label}
-                </button>
-              ))}
+            <div className="ta-variables__chips">
+              {catalog
+                .filter((variable) => variable.group === group)
+                .map((variable) => (
+                  <button
+                    key={variable.key}
+                    type="button"
+                    className="ta-chip"
+                    title={variable.label}
+                    onClick={() => insert(variable.key)}
+                  >
+                    {variable.label}
+                  </button>
+                ))}
             </div>
           </div>
         ))}
       </div>
 
       <ImportFromDocument
-        kind="contrato"
-        catalog={VARIABLES}
-        params={PARAMS}
+        kind={kind}
+        catalog={catalog}
+        params={params}
         hasContent={draft.body.trim() !== ''}
         onApply={applySuggestion}
       />
@@ -123,15 +149,15 @@ export function TemplateEditor({
           {highlight ? 'Ocultar destaques' : 'Destacar marcações'}
         </Button>
       </div>
-      {highlight && <TagLegend text={draft.body} catalog={VARIABLES} params={PARAMS} />}
+      {highlight && <TagLegend text={draft.body} catalog={catalog} params={params} />}
       <TagTextArea
         label="Texto do modelo"
         value={draft.body}
-        rows={22}
-        catalog={VARIABLES}
-        params={PARAMS}
+        rows={rows}
+        catalog={catalog}
+        params={params}
         highlight={highlight}
-        hint="“# ” vira título de cláusula; “- ” vira lista; **negrito**; “---” quebra a página. Use [preencher: …] onde o dado for manual."
+        hint={textHint}
         onChange={(e) => {
           set({ body: e.target.value })
           setCursor(e.target.selectionStart)
@@ -139,8 +165,8 @@ export function TemplateEditor({
         onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
       />
       {onUseStarter && starters.length > 0 && draft.body.trim() === '' && (
-        <div className="ct-starters" aria-label="Textos prontos">
-          <p className="ds-muted">Ou parta de um texto pronto (revise com o jurídico):</p>
+        <div className="ta-starters" aria-label="Textos prontos">
+          <p className="ds-muted">{startersHint}</p>
           <div className="ds-actions">
             {starters.map((starter) => (
               <Button key={starter.name} variant="ghost" onClick={() => onUseStarter(starter)}>

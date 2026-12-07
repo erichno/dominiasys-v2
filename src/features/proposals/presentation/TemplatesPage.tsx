@@ -1,13 +1,27 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useProposals } from './proposals-context'
-import { TemplateEditor } from './TemplateEditor'
+import { PARAMS, VARIABLES } from '../domain/variables'
 import { STARTER_PROPOSAL_TEMPLATE_BODY, STARTER_PROPOSAL_TEMPLATE_NAME } from '../domain/starter-template'
 import { toTemplateDraft, type ProposalTemplate, type ProposalTemplateDraft } from '../domain/template'
 import { useAccess } from '@/features/access-control'
+import { TemplateEditor } from '@/features/template-assistant'
 import { formatIsoDate } from '@/shared/kernel/money'
 import { useLoad } from '@/shared/kernel/use-load'
 import { Alert, Badge, Button, Card, EmptyState, PageHeader, Spinner } from '@/shared/ui'
+
+/** O que muda no editor de modelos de proposta (o editor em si é o do assistente de modelos). */
+const EDITOR = {
+  kind: 'proposta',
+  catalog: VARIABLES,
+  params: PARAMS,
+  rows: 20,
+  activeLabel: 'Modelo ativo (aparece ao montar propostas)',
+  textHint:
+    'Linha com “# ” vira título de seção; “- ” vira item de lista; **negrito**. Use [preencher: …] onde o dado for manual.',
+  startersHint: 'Ou parta de um texto pronto:',
+} as const
+const STARTERS = [{ name: 'Partir do modelo pronto' }] as const
 
 const NEW_TEMPLATE: ProposalTemplateDraft = { name: '', description: '', body: '', active: true }
 const STARTER: ProposalTemplateDraft = {
@@ -51,10 +65,12 @@ export default function TemplatesPage() {
 
       {open === 'new' && (
         <TemplateEditor
+          {...EDITOR}
           key={starter ? 'starter' : 'blank'}
           initial={starter ? STARTER : NEW_TEMPLATE}
           submitLabel="Criar modelo"
-          onUseStarter={starter ? undefined : () => setStarter(true)}
+          starters={starter ? [] : STARTERS}
+          onUseStarter={() => setStarter(true)}
           onCancel={close}
           onSubmit={async (draft) => {
             const result = await templates.create(draft)
@@ -83,6 +99,7 @@ export default function TemplatesPage() {
               open === template.id ? (
                 <li key={template.id}>
                   <TemplateEditor
+                    {...EDITOR}
                     initial={toTemplateDraft(template)}
                     submitLabel="Salvar modelo"
                     onCancel={close}

@@ -8,6 +8,8 @@
 import './presentation/template-assistant.css'
 
 export { ImportFromDocument } from './presentation/ImportFromDocument'
+export { TemplateEditor } from './presentation/TemplateEditor'
+export type { TemplateEditorDraft } from './presentation/TemplateEditor'
 export { TemplateAssistantProvider } from './presentation/TemplateAssistantProvider'
 export type { TemplateAssistantServices } from './application/services'
 export type { DocumentKind, TemplateSuggestion } from './domain/template-assistant'

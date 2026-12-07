@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useContracts } from './contracts-context'
-import { TemplateEditor } from './TemplateEditor'
 import type { ContractTemplate, ContractTemplateDraft } from '../domain/contract'
 import { toTemplateDraft } from '../domain/contract'
 import { STARTER_TEMPLATES, type StarterTemplate } from '../domain/starter-template'
+import { PARAMS, VARIABLES } from '../domain/variables'
 import { useAccess } from '@/features/access-control'
+import { TemplateEditor } from '@/features/template-assistant'
 import { formatIsoDate } from '@/shared/kernel/money'
 import { useLoad } from '@/shared/kernel/use-load'
 import { Alert, Badge, Button, Card, EmptyState, PageHeader, Spinner } from '@/shared/ui'
@@ -17,6 +18,17 @@ const toDraft = (starter: StarterTemplate): ContractTemplateDraft => ({
   body: starter.body,
   active: true,
 })
+
+/** O que muda no editor de modelos de contrato (o editor em si é o do assistente de modelos). */
+const EDITOR = {
+  kind: 'contrato',
+  catalog: VARIABLES,
+  params: PARAMS,
+  activeLabel: 'Modelo ativo (aparece ao gerar contratos)',
+  textHint:
+    '“# ” vira título de cláusula; “- ” vira lista; **negrito**; “---” quebra a página. Use [preencher: …] onde o dado for manual.',
+  startersHint: 'Ou parta de um texto pronto (revise com o jurídico):',
+} as const
 
 export default function TemplatesPage() {
   const { templates } = useContracts()
@@ -53,6 +65,7 @@ export default function TemplatesPage() {
 
       {open === 'new' && (
         <TemplateEditor
+          {...EDITOR}
           key={starter?.name ?? 'blank'}
           initial={starter ? toDraft(starter) : NEW_TEMPLATE}
           submitLabel="Criar modelo"
@@ -86,6 +99,7 @@ export default function TemplatesPage() {
               open === template.id ? (
                 <li key={template.id}>
                   <TemplateEditor
+                    {...EDITOR}
                     initial={toTemplateDraft(template)}
                     submitLabel="Salvar modelo"
                     onCancel={close}

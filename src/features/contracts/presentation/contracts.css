@@ -36,36 +36,6 @@
   justify-content: space-between;
   gap: 0.75rem;
 }
-.ct-variables {
-  display: grid;
-  gap: 0.6rem;
-}
-.ct-variables__group {
-  display: grid;
-  gap: 0.3rem;
-  font-size: 0.85rem;
-}
-.ct-variables__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-.ct-chip {
-  padding: 0.25rem 0.65rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-800);
-  color: var(--text-strong);
-  font: 500 0.8rem/1.4 var(--font-body);
-  cursor: pointer;
-}
-.ct-chip:hover {
-  border-color: var(--color-celeste);
-}
-.ct-chip:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
 
 /* Documento --------------------------------------------------------------------------------- */
 .ct-doc h1 {
@@ -117,8 +87,4 @@
   margin: 0;
   padding-left: 1.25rem;
   font-size: 0.9rem;
-}
-.ct-starters {
-  display: grid;
-  gap: 0.5rem;
 }

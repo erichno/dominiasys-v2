@@ -302,29 +302,3 @@
   gap: 1rem;
   align-items: start;
 }
-.pr-variables {
-  display: grid;
-  gap: 0.75rem;
-}
-.pr-variables__group {
-  display: grid;
-  gap: 0.35rem;
-}
-.pr-variables__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-.pr-chip {
-  padding: 0.2rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-800);
-  color: var(--text-strong);
-  font: inherit;
-  font-size: 0.82rem;
-  cursor: pointer;
-}
-.pr-chip:hover {
-  border-color: var(--color-celeste);
-}
