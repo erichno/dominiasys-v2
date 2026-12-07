@@ -1,3 +1,4 @@
+import { isEmail } from '@/shared/kernel/fields'
 import { appError, err, ok, type Result } from '@/shared/kernel/result'
 
 /** Quem participa de um quadro compartilhado, e se já entrou. */
@@ -36,8 +37,6 @@ export interface ShareCommand {
   readonly password: string | null
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
 // Espelho da regra do servidor (Supabase exige 10+ caracteres; bcrypt guarda até 72 bytes).
 export const SHARE_PASSWORD_MIN = 10
 export const SHARE_PASSWORD_MAX_BYTES = 72
@@ -60,8 +59,7 @@ export function parsePassword(raw: string): Result<string> {
 export function parseShareInput(input: ShareInput): Result<ShareCommand> {
   const email = input.email.trim().toLowerCase()
   if (!email) return err(appError('email-required', 'Informe o e-mail da pessoa.'))
-  if (email.length > 254 || !EMAIL_PATTERN.test(email))
-    return err(appError('email-invalid', 'E-mail inválido.'))
+  if (!isEmail(email)) return err(appError('email-invalid', 'E-mail inválido.'))
 
   const name = input.name.trim().replace(/\s+/g, ' ')
   if (name !== '' && name.length < 2) return err(appError('name-short', 'O nome é curto demais.'))

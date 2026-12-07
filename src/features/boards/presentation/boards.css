@@ -144,7 +144,10 @@
   align-items: center;
   gap: 0.4rem;
   min-height: var(--touch-target);
-  padding: 0 0.8rem;
+  max-width: 100%;
+  padding: 0.2rem 0.8rem;
+  text-align: left;
+  overflow-wrap: anywhere;
   border: 1px solid var(--surface-500);
   border-radius: 999px;
   background: transparent;
@@ -170,6 +173,7 @@
   opacity: 0.7;
 }
 .bd-avatar {
+  flex: none;
   display: inline-grid;
   place-items: center;
   width: 26px;
@@ -641,6 +645,7 @@ h2.bd-column__title {
 /* Importar lista de pendências como cards ------------------------------------------------------ */
 .bd-import {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.9rem;
 }
 .bd-import__head {
@@ -655,6 +660,7 @@ h2.bd-column__title {
 }
 .bd-import__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.8rem;
   margin: 0;
   padding: 0;
@@ -662,6 +668,7 @@ h2.bd-column__title {
 }
 .bd-import__row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.6rem;
   padding: 0.8rem;
   border: 1px solid var(--border);
@@ -673,7 +680,7 @@ h2.bd-column__title {
 }
 .bd-import__top {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: 0.6rem;
 }
@@ -682,11 +689,12 @@ h2.bd-column__title {
 }
 .bd-import__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
   gap: 0.6rem;
 }
 .bd-import__note {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: 0.85rem;
   color: var(--text-muted);
 }

@@ -3,6 +3,10 @@ import { isValidCnpj, isValidCpf, onlyDigits } from './document'
 import { appError, err, ok, type Result } from './result'
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+const EMAIL_MAX = 254
+
+/** Formato de e-mail aceito em todo o app (já aparado e em minúsculas). */
+export const isEmail = (email: string) => email.length <= EMAIL_MAX && EMAIL.test(email)
 export const STATES = new Set(
   'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' '),
 )
@@ -21,7 +25,7 @@ export function text(value: string, label: string, max: number, required = false
 export function parseEmail(value: string, { required = false } = {}): Result<string> {
   const trimmed = value.trim().toLowerCase()
   if (required && trimmed === '') return err(appError('required', 'Informe o e-mail.'))
-  if (trimmed !== '' && !EMAIL.test(trimmed)) return err(appError('email-invalid', 'E-mail inválido.'))
+  if (trimmed !== '' && !isEmail(trimmed)) return err(appError('email-invalid', 'E-mail inválido.'))
   return ok(trimmed)
 }
 
