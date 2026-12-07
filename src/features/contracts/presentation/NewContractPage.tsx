@@ -1,95 +1,22 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ContractOriginFields } from './ContractOriginFields'
+import { ContractParamsSection } from './ContractParamsSection'
 import { useContracts } from './contracts-context'
-import type { ContractOrigin } from '../application/contract-use-cases'
-import type { ContractsServices } from '../application/services'
-import type { ClientOption, ContractTemplate } from '../domain/contract'
+import { InstallmentsSection } from './InstallmentsSection'
+import { MilestonesEditor } from './MilestonesEditor'
+import {
+  loadFormData,
+  missingCompanyData,
+  resolveOrigin,
+  type FormData,
+  type OriginKind,
+} from './new-contract-data'
 import { EMPTY_MILESTONE, installmentSchedule, type Milestone } from '../domain/schedule'
-import type { ProposalOption } from '../domain/source'
 import { paramsUsedBy, variablesIn } from '../domain/variables'
-import { formatProposalOption } from './format'
-import { formatCents, formatIsoDate, parseMoneyToCents } from '@/shared/kernel/money'
-import type { CompanySnapshot } from '@/shared/kernel/party-values'
-import type { Result } from '@/shared/kernel/result'
+import { parseMoneyToCents } from '@/shared/kernel/money'
 import { useLoad } from '@/shared/kernel/use-load'
-import { Alert, Button, Card, PageHeader, SelectField, Spinner, TextAreaField, TextField } from '@/shared/ui'
-
-type OriginKind = 'proposal' | 'client'
-
-interface FormData {
-  proposals: ProposalOption[]
-  clients: ClientOption[]
-  templates: ContractTemplate[]
-  /** `null` quando não foi possível ler o perfil (o aviso de dados faltando só não aparece). */
-  company: CompanySnapshot | null
-}
-
-/** Dados da Domínia que o contrato sempre usa; se faltam, o texto sai com “preencher”. */
-function missingCompanyData(company: CompanySnapshot): string[] {
-  const missing: string[] = []
-  if (!company.legalName) missing.push('razão social')
-  if (!company.document) missing.push('CNPJ')
-  if (!company.street) missing.push('endereço')
-  if (!company.repName || !company.repDocument) missing.push('representante legal')
-  return missing
-}
-
-/** Marcos do contrato: um bloco por etapa, com nome, o que se faz e o que se entrega. */
-function MilestonesEditor({
-  milestones,
-  onChange,
-}: {
-  milestones: Milestone[]
-  onChange: (next: Milestone[]) => void
-}) {
-  const patch = (index: number, change: Partial<Milestone>) =>
-    onChange(milestones.map((m, i) => (i === index ? { ...m, ...change } : m)))
-  return (
-    <section className="ct-section" aria-label="Marcos">
-      <h3 className="ct-subtitle">Marcos de entrega</h3>
-      <p className="ds-muted">O modelo usa os marcos nos anexos. Linhas em branco são ignoradas.</p>
-      <ul className="ct-milestones">
-        {milestones.map((milestone, index) => (
-          <li key={index} className="ct-milestone">
-            <div className="ct-milestone__head">
-              <TextField
-                label={`Marco ${index + 1} — nome`}
-                value={milestone.name}
-                maxLength={120}
-                onChange={(e) => patch(index, { name: e.target.value })}
-              />
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={`Remover marco ${index + 1}`}
-                onClick={() => onChange(milestones.filter((_, i) => i !== index))}
-              >
-                Remover
-              </Button>
-            </div>
-            <TextAreaField
-              label={`Marco ${index + 1} — o que será feito`}
-              value={milestone.description}
-              rows={2}
-              onChange={(e) => patch(index, { description: e.target.value })}
-            />
-            <TextAreaField
-              label={`Marco ${index + 1} — o que será entregue`}
-              value={milestone.delivery}
-              rows={2}
-              onChange={(e) => patch(index, { delivery: e.target.value })}
-            />
-          </li>
-        ))}
-      </ul>
-      <div className="ds-actions">
-        <Button variant="ghost" onClick={() => onChange([...milestones, EMPTY_MILESTONE])}>
-          Adicionar marco
-        </Button>
-      </div>
-    </section>
-  )
-}
+import { Alert, Button, Card, PageHeader, SelectField, Spinner, TextField } from '@/shared/ui'
 
 function NewContractForm({ data, preset }: { data: FormData; preset: string }) {
   const { contracts } = useContracts()
@@ -130,14 +57,7 @@ function NewContractForm({ data, preset }: { data: FormData; preset: string }) {
 
   async function create() {
     setError(null)
-    const origin: ContractOrigin | null =
-      kind === 'proposal'
-        ? proposalId
-          ? { kind: 'proposal', proposalId }
-          : null
-        : clientId
-          ? { kind: 'client', clientId }
-          : null
+    const origin = resolveOrigin(kind, proposalId, clientId)
     if (!origin) return setError(kind === 'proposal' ? 'Escolha a proposta aprovada.' : 'Escolha o cliente.')
     if (!templateId) return setError('Escolha o modelo do contrato.')
     if (manualCents === null) return setError('Valor total inválido. Use o formato 1.500,00.')
@@ -184,49 +104,15 @@ function NewContractForm({ data, preset }: { data: FormData; preset: string }) {
           </Link>
         </Alert>
       )}
-      <fieldset className="ct-origin">
-        <legend>Origem do contrato</legend>
-        <label className="ds-check">
-          <input
-            type="radio"
-            name="origin"
-            checked={kind === 'proposal'}
-            onChange={() => setKind('proposal')}
-          />
-          A partir de uma proposta aprovada
-        </label>
-        <label className="ds-check">
-          <input type="radio" name="origin" checked={kind === 'client'} onChange={() => setKind('client')} />
-          Contrato avulso (só o cliente)
-        </label>
-      </fieldset>
-
-      {kind === 'proposal' ? (
-        <SelectField
-          label="Proposta aprovada"
-          value={proposalId}
-          hint={hasProposals ? undefined : 'Nenhuma proposta aprovada sem contrato.'}
-          onChange={(event) => setProposalId(event.target.value)}
-        >
-          <option value="">Escolha a proposta…</option>
-          {data.proposals.map((proposal) => (
-            <option key={proposal.id} value={proposal.id}>
-              {formatProposalOption(proposal)}
-            </option>
-          ))}
-        </SelectField>
-      ) : (
-        <SelectField label="Cliente" value={clientId} onChange={(event) => setClientId(event.target.value)}>
-          <option value="">Escolha o cliente…</option>
-          {data.clients
-            .filter((client) => !client.archived)
-            .map((client) => (
-              <option key={client.id} value={client.id}>
-                {client.name}
-              </option>
-            ))}
-        </SelectField>
-      )}
+      <ContractOriginFields
+        data={data}
+        kind={kind}
+        onKindChange={setKind}
+        proposalId={proposalId}
+        onProposalChange={setProposalId}
+        clientId={clientId}
+        onClientChange={setClientId}
+      />
 
       <div className="ds-form-grid">
         <SelectField
@@ -273,69 +159,23 @@ function NewContractForm({ data, preset }: { data: FormData; preset: string }) {
       )}
 
       {params.length > 0 && (
-        <section className="ct-section" aria-label="Parâmetros do contrato">
-          <h3 className="ct-subtitle">Dados deste contrato</h3>
-          <div className="ds-form-grid">
-            {params.map((param) => {
-              const value = paramValue(param.key, defaultOf(param.key, param.defaultValue))
-              const onChange = (text: string) => setEdited((current) => ({ ...current, [param.key]: text }))
-              return param.kind === 'longtext' ? (
-                <div key={param.key} className="ds-form-grid__wide">
-                  <TextAreaField
-                    label={param.label}
-                    value={value}
-                    rows={2}
-                    hint={param.hint}
-                    onChange={(e) => onChange(e.target.value)}
-                  />
-                </div>
-              ) : (
-                <TextField
-                  key={param.key}
-                  label={param.label}
-                  value={value}
-                  hint={param.hint}
-                  inputMode={param.kind === 'text' ? undefined : 'decimal'}
-                  onChange={(e) => onChange(e.target.value)}
-                />
-              )
-            })}
-          </div>
-        </section>
+        <ContractParamsSection
+          params={params}
+          valueOf={(param) => paramValue(param.key, defaultOf(param.key, param.defaultValue))}
+          onChange={(key, text) => setEdited((current) => ({ ...current, [key]: text }))}
+        />
       )}
 
       {usesMilestones && <MilestonesEditor milestones={milestones} onChange={setMilestones} />}
 
       {usesPayment && (
-        <section className="ct-section" aria-label="Parcelas">
-          <h3 className="ct-subtitle">Pagamento parcelado</h3>
-          <div className="ds-form-grid">
-            <TextField
-              label="Quantidade de parcelas"
-              type="number"
-              min={1}
-              max={120}
-              value={installments}
-              onChange={(e) => setInstallments(e.target.value)}
-            />
-            <TextField
-              label="Primeiro vencimento"
-              type="date"
-              value={firstDueOn}
-              onChange={(e) => setFirstDueOn(e.target.value)}
-            />
-          </div>
-          {preview.length > 0 && (
-            <ol className="ct-schedule" aria-label="Cronograma de parcelas">
-              {preview.map((item) => (
-                <li key={item.number}>
-                  {formatIsoDate(item.dueOn)} — {formatCents(item.cents)}
-                </li>
-              ))}
-            </ol>
-          )}
-          <p className="ds-muted">As parcelas dividem o valor total da proposta em meses consecutivos.</p>
-        </section>
+        <InstallmentsSection
+          installments={installments}
+          onInstallmentsChange={setInstallments}
+          firstDueOn={firstDueOn}
+          onFirstDueOnChange={setFirstDueOn}
+          preview={preview}
+        />
       )}
 
       <p className="ds-muted">
@@ -350,28 +190,6 @@ function NewContractForm({ data, preset }: { data: FormData; preset: string }) {
       </div>
     </Card>
   )
-}
-
-async function loadFormData(services: ContractsServices): Promise<Result<FormData>> {
-  const { contracts, templates } = services
-  const [proposals, clients, list, company] = await Promise.all([
-    contracts.pendingProposals(),
-    contracts.clientOptions(),
-    templates.list(),
-    contracts.companyProfile(),
-  ])
-  if (!proposals.ok) return proposals
-  if (!clients.ok) return clients
-  if (!list.ok) return list
-  return {
-    ok: true,
-    value: {
-      proposals: proposals.value,
-      clients: clients.value,
-      templates: list.value.filter((t) => t.active),
-      company: company.ok ? company.value : null,
-    },
-  }
 }
 
 export default function NewContractPage() {
