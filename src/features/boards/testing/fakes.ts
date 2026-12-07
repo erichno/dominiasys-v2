@@ -80,6 +80,7 @@ export const boardData = (overrides: Partial<BoardData> = {}): BoardData => ({
   cards: [],
   cardLabels: {},
   cardAssignees: {},
+  cardAttachments: {},
   ...overrides,
 })
 
@@ -133,6 +134,7 @@ export class InMemoryBoardRepository implements BoardRepository {
       cards: all.flatMap((d) => d.cards),
       cardLabels: Object.assign({}, ...all.map((d) => d.cardLabels)),
       cardAssignees: Object.assign({}, ...all.map((d) => d.cardAssignees)),
+      cardAttachments: Object.assign({}, ...all.map((d) => d.cardAttachments)),
     })
   }
 

@@ -24,6 +24,7 @@ const columns = [
 ]
 
 const data: AllBoardsData = {
+  cardAttachments: {},
   boards: [A, B],
   columns,
   labels: [

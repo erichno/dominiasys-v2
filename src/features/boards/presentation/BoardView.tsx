@@ -125,6 +125,7 @@ export function BoardView({
     labels: data.labels,
     cardLabels: data.cardLabels,
     cardAssignees: data.cardAssignees,
+    cardAttachments: data.cardAttachments,
     people,
     childCounts: childCounts(data.cards),
     showLabelText,

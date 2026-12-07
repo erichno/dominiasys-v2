@@ -445,6 +445,21 @@ h2.bd-column__title {
   color: var(--text-strong);
   font-size: 0.75rem;
 }
+.bd-card__clip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+.bd-card__clip svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .bd-card__tag--high {
   background: rgba(245, 158, 11, 0.22);
   color: #fcd34d;

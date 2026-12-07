@@ -11,6 +11,7 @@ export interface AllBoardsData {
   readonly cards: readonly Card[]
   readonly cardLabels: Readonly<Record<string, readonly string[]>>
   readonly cardAssignees: Readonly<Record<string, readonly string[]>>
+  readonly cardAttachments: Readonly<Record<string, number>>
 }
 
 /** Chave para juntar nomes iguais entre quadros: sem acento, sem caixa, sem espaços nas pontas. */

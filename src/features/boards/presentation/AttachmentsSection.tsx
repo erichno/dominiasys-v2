@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { AttachmentRow } from './AttachmentRow'
 import { downloadAttachment } from './attachment-links'
 import { ImageViewer } from './ImageViewer'
@@ -21,10 +21,12 @@ interface AttachmentsSectionProps {
   people: readonly Person[]
   /** Quem edita os quadros envia e remove; quem só vê (equipe ou convidado) abre e baixa. */
   canEdit: boolean
+  /** Avisa quantos anexos o card tem (carga, envio, remoção): o card do quadro mostra o grampo. */
+  onCountChange: (count: number) => void
 }
 
 /** Anexos do card: imagens, vídeos, documentos, planilhas e qualquer outro arquivo, até 50 MB cada. */
-export function AttachmentsSection({ cardId, people, canEdit }: AttachmentsSectionProps) {
+export function AttachmentsSection({ cardId, people, canEdit, onCountChange }: AttachmentsSectionProps) {
   const { attachments } = useBoards()
   const { state, mutate } = useLoad(() => attachments.list(cardId), [attachments, cardId])
   const [sending, setSending] = useState<string | null>(null)
@@ -34,6 +36,13 @@ export function AttachmentsSection({ cardId, people, canEdit }: AttachmentsSecti
   const [viewing, setViewing] = useState<number | null>(null)
   const picker = useRef<HTMLInputElement>(null)
   const imageUrls = useImageUrls(state.status === 'ready' ? state.value : NONE)
+
+  const count = state.status === 'ready' ? state.value.length : null
+  useEffect(() => {
+    if (count !== null) onCountChange(count)
+    // `onCountChange` é recriado a cada render; só importa quando a contagem muda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [count])
 
   if (state.status === 'loading') return <Spinner />
   if (state.status === 'error') return <Alert tone="danger">{state.message}</Alert>

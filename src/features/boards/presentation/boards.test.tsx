@@ -349,6 +349,21 @@ describe('painel do card', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Imagem/ })).not.toBeInTheDocument())
   })
 
+  it('anexos: o card do quadro mostra o grampo com a quantidade e some ao remover todos', async () => {
+    const { drawer } = await openCard()
+    const tile = () => screen.getByRole('button', { name: /Corrigir login/ })
+    expect(within(tile()).queryByText(/anexo/)).not.toBeInTheDocument()
+    await userEvent.upload(await within(drawer).findByLabelText('Escolher arquivos para anexar'), [
+      new File(['1'], 'a.png', { type: 'image/png' }),
+      new File(['2'], 'b.pdf', { type: 'application/pdf' }),
+    ])
+    await waitFor(() => expect(within(tile()).getByTitle('2 anexos')).toBeInTheDocument())
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Remover a.png' }))
+    await waitFor(() => expect(within(tile()).getByTitle('1 anexo')).toBeInTheDocument())
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Remover b.pdf' }))
+    await waitFor(() => expect(within(tile()).queryByTitle(/anexo/)).not.toBeInTheDocument())
+  })
+
   it('anexos: quem só vê abre e baixa, mas não envia nem remove', async () => {
     const fake = createFakeBoards(DATA, [person('user-1', 'Maria Souza')])
     await fake.services.attachments.add('c1', new File(['x'], 'ata.docx'), [])

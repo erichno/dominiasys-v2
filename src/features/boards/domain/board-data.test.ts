@@ -4,6 +4,7 @@ import {
   childCounts,
   withCardAdded,
   withCardAssignees,
+  withCardAttachments,
   withCardChanged,
   withCardRemoved,
   withColumnAdded,
@@ -21,6 +22,7 @@ describe('BoardData', () => {
     ],
     cardLabels: { child: ['l1'] },
     cardAssignees: { child: ['p1'] },
+    cardAttachments: { child: 2 },
   })
 
   it('lista os cards de uma coluna por posição', () => {
@@ -46,6 +48,7 @@ describe('BoardData', () => {
     const child = withCardRemoved(base, 'child')
     expect(child.cardLabels).toEqual({})
     expect(child.cardAssignees).toEqual({})
+    expect(child.cardAttachments).toEqual({})
   })
 
   it('remover uma coluna leva os cards dela', () => {
@@ -57,6 +60,13 @@ describe('BoardData', () => {
   it('mantém as colunas ordenadas ao incluir uma nova', () => {
     const data = withColumnAdded(base, column({ id: 'mid', position: 1500 }))
     expect(data.columns.map((c) => c.id)).toEqual(['col-1', 'mid', 'col-2'])
+  })
+
+  it('anexos: atualiza a contagem do card e zero tira a entrada', () => {
+    expect(withCardAttachments(base, 'story', 3).cardAttachments).toEqual({ child: 2, story: 3 })
+    expect(withCardAttachments(base, 'child', 1).cardAttachments).toEqual({ child: 1 })
+    expect(withCardAttachments(base, 'child', 0).cardAttachments).toEqual({})
+    expect(withCardAttachments(base, 'story', 0)).toBe(base) // nada a mudar: mesma referência
   })
 
   it('troca os responsáveis de um card', () => {

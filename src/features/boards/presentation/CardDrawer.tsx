@@ -194,7 +194,12 @@ export function CardDrawer({ card, data, people, canEdit, actions, onOpenCard, o
               onOpenCard={onOpenCard}
             />
             <ChecklistSection cardId={card.id} canEdit={canEdit} />
-            <AttachmentsSection cardId={card.id} people={people} canEdit={canEdit} />
+            <AttachmentsSection
+              cardId={card.id}
+              people={people}
+              canEdit={canEdit}
+              onCountChange={(count) => actions.setAttachmentCount(card.id, count)}
+            />
 
             {canEdit && (
               <Button variant="danger" onClick={() => void remove()}>

@@ -5,6 +5,7 @@ import {
   withBoard,
   withCardAdded,
   withCardAssignees,
+  withCardAttachments,
   withCardChanged,
   withCardLabels,
   withCardMoved,
@@ -115,6 +116,10 @@ export function useBoardScreen(boardId: string, options: { trackVisit?: boolean 
       update((snapshot) => withCardAssignees(snapshot, cardId, next))
       if (!report(await cards.setAssignees(cardId, next, current)).ok) reload()
     },
+
+    /** O painel do card informa quantos anexos ele tem, para o card do quadro mostrar o grampo. */
+    setAttachmentCount: (cardId: string, count: number) =>
+      update((current) => withCardAttachments(current, cardId, count)),
 
     async addLabel(name: string, color: string): Promise<Result<BoardLabel>> {
       const result = await boards.addLabel(boardId, name, color)

@@ -42,6 +42,13 @@ const groupBy = (
   return grouped
 }
 
+/** card → quantos anexos tem. */
+const countByCard = (rows: readonly { card_id: string }[]): Record<string, number> => {
+  const counts: Record<string, number> = {}
+  for (const row of rows) counts[row.card_id] = (counts[row.card_id] ?? 0) + 1
+  return counts
+}
+
 export class SupabaseBoardRepository implements BoardRepository {
   private readonly client: SupabaseClient
 
@@ -77,7 +84,7 @@ export class SupabaseBoardRepository implements BoardRepository {
 
   async loadBoard(id: string): Promise<Result<BoardData>> {
     const client = this.client
-    const [board, columns, labels, cards, cardLabels, cardAssignees] = await Promise.all([
+    const [board, columns, labels, cards, cardLabels, cardAssignees, cardAttachments] = await Promise.all([
       client.from('boards').select(BOARD_COLUMNS).eq('id', id).maybeSingle<BoardRow>(),
       client
         .from('board_columns')
@@ -118,6 +125,14 @@ export class SupabaseBoardRepository implements BoardRepository {
           .order('user_id')
           .range(from, to),
       ),
+      readAll<{ id: string; card_id: string }>((from, to) =>
+        client
+          .from('card_attachments')
+          .select('id, card_id, cards!inner(board_id)')
+          .eq('cards.board_id', id)
+          .order('id')
+          .range(from, to),
+      ),
     ])
 
     const boardRow = fromQuery(board)
@@ -130,6 +145,7 @@ export class SupabaseBoardRepository implements BoardRepository {
     if (!cards.ok) return cards
     if (!cardLabels.ok) return cardLabels
     if (!cardAssignees.ok) return cardAssignees
+    if (!cardAttachments.ok) return cardAttachments
 
     return ok({
       board: toBoard(boardRow.value),
@@ -138,12 +154,13 @@ export class SupabaseBoardRepository implements BoardRepository {
       cards: cards.value.map(toCard),
       cardLabels: groupBy(cardLabels.value, 'label_id'),
       cardAssignees: groupBy(cardAssignees.value, 'user_id'),
+      cardAttachments: countByCard(cardAttachments.value),
     })
   }
 
   async loadAll(): Promise<Result<AllBoardsData>> {
     const client = this.client
-    const [boards, columns, labels, cards, cardLabels, cardAssignees] = await Promise.all([
+    const [boards, columns, labels, cards, cardLabels, cardAssignees, cardAttachments] = await Promise.all([
       client
         .from('boards')
         .select(BOARD_COLUMNS)
@@ -175,6 +192,9 @@ export class SupabaseBoardRepository implements BoardRepository {
           .order('user_id')
           .range(from, to),
       ),
+      readAll<{ id: string; card_id: string }>((from, to) =>
+        client.from('card_attachments').select('id, card_id').order('id').range(from, to),
+      ),
     ])
     const boardRows = fromQuery(boards)
     if (!boardRows.ok) return boardRows
@@ -183,6 +203,7 @@ export class SupabaseBoardRepository implements BoardRepository {
     if (!cards.ok) return cards
     if (!cardLabels.ok) return cardLabels
     if (!cardAssignees.ok) return cardAssignees
+    if (!cardAttachments.ok) return cardAttachments
 
     // Quadros arquivados ficam de fora com tudo o que é deles.
     const open = new Set(boardRows.value.map((row) => row.id))
@@ -201,6 +222,7 @@ export class SupabaseBoardRepository implements BoardRepository {
         cardAssignees.value.filter((row) => keptIds.has(row.card_id)),
         'user_id',
       ),
+      cardAttachments: countByCard(cardAttachments.value.filter((row) => keptIds.has(row.card_id))),
     })
   }
 
