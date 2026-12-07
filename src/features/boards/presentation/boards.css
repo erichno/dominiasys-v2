@@ -714,6 +714,8 @@ h2.bd-column__title {
 }
 .bd-viewer__stage {
   display: grid;
+  /* Célula de tamanho definido: sem isso o `max-height: 100%` da imagem não tem a que se referir. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   min-height: 0;
   padding: 0 0.5rem;
