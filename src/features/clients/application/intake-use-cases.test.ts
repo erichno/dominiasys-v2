@@ -19,6 +19,45 @@ describe('casos de uso da ficha', () => {
     expect(fake.intake.submitted[0]).toMatchObject({ draft: { email: 'contato@exemplo.com' }, honeypot: '' })
   })
 
+  it('envia o pedido de contato conferido (e-mail em minúsculas, interesse válido)', async () => {
+    const fake = createFakeClients()
+    const result = await fake.services.intake.submitContact(
+      {
+        name: ' Ana ',
+        company: '',
+        email: ' ANA@Exemplo.com ',
+        phone: '',
+        interest: 'Academy',
+        message: ' Quero treinar a equipe ',
+      },
+      '',
+    )
+    expect(result.ok).toBe(true)
+    expect(fake.intake.contacts[0]).toMatchObject({
+      draft: {
+        name: 'Ana',
+        email: 'ana@exemplo.com',
+        interest: 'Academy',
+        message: 'Quero treinar a equipe',
+      },
+      honeypot: '',
+    })
+  })
+
+  it('não envia pedido de contato incompleto', async () => {
+    const fake = createFakeClients()
+    const draft = {
+      name: 'Ana',
+      company: '',
+      email: 'ana@exemplo.com',
+      phone: '',
+      interest: '' as const,
+      message: '',
+    }
+    expect(await fake.services.intake.submitContact(draft, '')).toMatchObject({ ok: false })
+    expect(fake.intake.contacts).toHaveLength(0)
+  })
+
   it('não envia ficha inválida', async () => {
     const fake = createFakeClients()
     const result = await fake.services.intake.submit({ ...valid, document: '123' }, '')

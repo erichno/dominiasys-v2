@@ -138,7 +138,7 @@ export default function ClientsPage() {
           !creating && (
             <>
               <Link className="ds-link" to="/painel/clientes/fichas">
-                Fichas recebidas{pendingIntakes > 0 ? ` (${pendingIntakes})` : ''}
+                Fichas e contatos{pendingIntakes > 0 ? ` (${pendingIntakes})` : ''}
               </Link>
               <Button onClick={() => setCreating(true)}>Novo cliente</Button>
             </>

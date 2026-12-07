@@ -126,12 +126,32 @@ describe('fila de fichas', () => {
     expect(fake.intake.calls).toEqual(['convert:intake-1'])
   })
 
+  it('contato do site: mostra a origem, o interesse e a mensagem, sem CNPJ vazio', async () => {
+    renderQueue('/painel/clientes/fichas', [
+      intake({
+        source: 'site',
+        interest: 'Solutions',
+        name: 'Ana Souza',
+        document: '',
+        email: 'ana@exemplo.com',
+        phone: '11999990000',
+        message: 'Quero automatizar o atendimento.',
+      }),
+    ])
+    expect(await screen.findByRole('heading', { name: 'Ana Souza' })).toBeInTheDocument()
+    expect(screen.getByText('Contato pelo site')).toBeInTheDocument()
+    expect(screen.getByText('ana@exemplo.com · 11999990000')).toBeInTheDocument()
+    expect(screen.getByText('Solutions')).toBeInTheDocument()
+    expect(screen.getByText('Mensagem')).toBeInTheDocument()
+    expect(screen.getByText('Quero automatizar o atendimento.')).toBeInTheDocument()
+  })
+
   it('descarta com motivo', async () => {
     const fake = renderQueue('/painel/clientes/fichas')
     await userEvent.click(await screen.findByRole('button', { name: 'Descartar' }))
     await userEvent.type(screen.getByLabelText('Motivo (opcional)'), 'Duplicada')
     await userEvent.click(screen.getByRole('button', { name: 'Confirmar descarte' }))
-    expect(await screen.findByText('Nenhuma ficha pendente')).toBeInTheDocument()
+    expect(await screen.findByText('Nada pendente')).toBeInTheDocument()
     expect(fake.intake.calls).toEqual(['discard:intake-1:Duplicada'])
     const handled = screen.getByText(/Já tratadas \(1\)/)
     expect(handled).toBeInTheDocument()
@@ -144,12 +164,12 @@ describe('fila de fichas', () => {
       intake({ id: 'i2' }),
       intake({ id: 'i3', status: 'descartada' }),
     ])
-    expect(await screen.findByRole('link', { name: 'Fichas recebidas (2)' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Fichas e contatos (2)' })).toBeInTheDocument()
   })
 
   it('quem só vê clientes não tem o atalho das fichas', async () => {
     renderQueue('/painel/clientes', [intake()], 1)
     await screen.findByRole('link', { name: 'Acme Ltda' })
-    expect(screen.queryByRole('link', { name: /Fichas recebidas/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Fichas e contatos/ })).not.toBeInTheDocument()
   })
 })

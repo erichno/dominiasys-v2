@@ -4,6 +4,7 @@ import { createIntakeUseCases } from '../application/intake-use-cases'
 import type { ClientRepository, IntakeQueue, IntakeSubmitter } from '../application/ports'
 import type { ClientsServices } from '../application/services'
 import type { Client, ClientContact, ClientDetail, ClientDraft, ContactDraft } from '../domain/client'
+import type { ContactRequestDraft } from '../domain/contact-request'
 import { EMPTY_INTAKE_DRAFT, type Intake, type IntakeDraft } from '../domain/intake'
 import { appError, err, ok, okVoid, type Result } from '@/shared/kernel/result'
 
@@ -108,6 +109,8 @@ export class InMemoryClientRepository implements ClientRepository {
 export const intake = (overrides: Partial<Intake> = {}): Intake => ({
   ...EMPTY_INTAKE_DRAFT,
   id: 'intake-1',
+  source: 'ficha',
+  interest: '',
   status: 'pendente',
   name: 'Marketing Exemplo Ltda',
   document: '11222333000181',
@@ -124,6 +127,7 @@ export const intake = (overrides: Partial<Intake> = {}): Intake => ({
 export class InMemoryIntake implements IntakeSubmitter, IntakeQueue {
   intakes: Intake[]
   readonly submitted: { draft: IntakeDraft; honeypot: string }[] = []
+  readonly contacts: { draft: ContactRequestDraft; honeypot: string }[] = []
   readonly calls: string[] = []
   fail = false
 
@@ -134,6 +138,12 @@ export class InMemoryIntake implements IntakeSubmitter, IntakeQueue {
   async submit(draft: IntakeDraft, honeypot: string): Promise<Result<void>> {
     if (this.fail) return err(appError('rule-violation', 'Muitos envios no momento.'))
     this.submitted.push({ draft, honeypot })
+    return okVoid
+  }
+
+  async submitContact(draft: ContactRequestDraft, honeypot: string): Promise<Result<void>> {
+    if (this.fail) return err(appError('rule-violation', 'Muitos envios no momento.'))
+    this.contacts.push({ draft, honeypot })
     return okVoid
   }
 

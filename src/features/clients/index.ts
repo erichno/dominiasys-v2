@@ -3,6 +3,8 @@ import './presentation/clients.css'
 
 import { lazy } from 'react'
 
+export { ContactRequestForm } from './presentation/ContactRequestForm'
+export { CONTACT_INTERESTS, type ContactInterest } from './domain/contact-request'
 export { ClientsProvider } from './presentation/ClientsProvider'
 export { clientsManifest } from './manifest'
 export type { ClientsServices } from './application/services'

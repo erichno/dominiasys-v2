@@ -51,11 +51,13 @@ function IntakeCard({ intake: item, onChanged }: { intake: Intake; onChanged: ()
         <div>
           <h2>{item.name}</h2>
           <p className="ds-muted">
-            {formatDocument(item.document)} · {item.email}
-            {item.phone ? ` · ${item.phone}` : ''}
+            {[formatDocument(item.document), item.email, item.phone].filter(Boolean).join(' · ')}
           </p>
         </div>
-        <Badge tone={TONE[item.status]}>{INTAKE_STATUS_LABELS[item.status]}</Badge>
+        <div className="cl-intake__badges">
+          {item.source === 'site' && <Badge tone="brand">Contato pelo site</Badge>}
+          <Badge tone={TONE[item.status]}>{INTAKE_STATUS_LABELS[item.status]}</Badge>
+        </div>
       </div>
       <dl className="cl-intake__data">
         {addressOf(item) && (
@@ -84,9 +86,15 @@ function IntakeCard({ intake: item, onChanged }: { intake: Intake; onChanged: ()
             </dd>
           </>
         )}
+        {item.interest && (
+          <>
+            <dt>Interesse</dt>
+            <dd>{item.interest}</dd>
+          </>
+        )}
         {item.message && (
           <>
-            <dt>Recado</dt>
+            <dt>{item.source === 'site' ? 'Mensagem' : 'Recado'}</dt>
             <dd>{item.message}</dd>
           </>
         )}
@@ -160,8 +168,8 @@ export default function IntakesPage() {
     <div className="ds-page">
       <PageHeader
         back={<Link to="/painel/clientes">← Clientes</Link>}
-        title="Fichas recebidas"
-        description="Dados enviados pelos clientes no link público. Confira e converta em cliente."
+        title="Fichas e contatos recebidos"
+        description="Fichas cadastrais enviadas pelos clientes e contatos feitos na página principal. Confira e converta em cliente."
         actions={
           <Button variant="ghost" onClick={() => void copy()}>
             {copied ? 'Link copiado' : 'Copiar link da ficha'}
@@ -176,8 +184,8 @@ export default function IntakesPage() {
       {state.status === 'ready' && (
         <>
           {pending.length === 0 ? (
-            <EmptyState title="Nenhuma ficha pendente">
-              Quando um cliente enviar a ficha, ela aparece aqui.
+            <EmptyState title="Nada pendente">
+              Quando um cliente enviar a ficha ou alguém pedir contato pelo site, aparece aqui.
             </EmptyState>
           ) : (
             pending.map((item) => <IntakeCard key={item.id} intake={item} onChanged={reload} />)

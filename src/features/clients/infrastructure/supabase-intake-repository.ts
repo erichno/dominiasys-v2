@@ -1,4 +1,5 @@
 import type { IntakeQueue, IntakeSubmitter } from '../application/ports'
+import type { ContactRequestDraft } from '../domain/contact-request'
 import { INTAKE_STATUSES, type Intake, type IntakeDraft, type IntakeStatus } from '../domain/intake'
 import { fromQuery, readAll, toAppError } from '@/shared/infrastructure/postgrest'
 import type { SupabaseClient } from '@/shared/infrastructure/supabase-client'
@@ -7,6 +8,8 @@ import { err, ok, okVoid, type Result } from '@/shared/kernel/result'
 interface IntakeRow {
   id: string
   status: string
+  source: string
+  interest: string
   kind: string
   name: string
   document: string
@@ -33,13 +36,15 @@ interface IntakeRow {
 }
 
 const COLUMNS =
-  'id, status, kind, name, document, email, phone, address_street, address_number, address_complement, address_district, zip, city, state, rep_name, rep_document, rep_role, contact_name, contact_role, contact_email, contact_phone, message, submitted_at, client_id, discard_reason'
+  'id, status, source, interest, kind, name, document, email, phone, address_street, address_number, address_complement, address_district, zip, city, state, rep_name, rep_document, rep_role, contact_name, contact_role, contact_email, contact_phone, message, submitted_at, client_id, discard_reason'
 
 const toIntake = (row: IntakeRow): Intake => ({
   id: row.id,
   status: (INTAKE_STATUSES as readonly string[]).includes(row.status)
     ? (row.status as IntakeStatus)
     : 'pendente',
+  source: row.source === 'site' ? 'site' : 'ficha',
+  interest: row.interest,
   kind: row.kind === 'pessoa' ? 'pessoa' : 'empresa',
   name: row.name,
   document: row.document,
@@ -99,6 +104,21 @@ export class SupabaseIntakeRepository implements IntakeSubmitter, IntakeQueue {
   async submit(draft: IntakeDraft, honeypot: string): Promise<Result<void>> {
     const { error } = await this.client.rpc('submit_client_intake', {
       p: toPayload(draft),
+      p_website: honeypot,
+    })
+    return error ? err(toAppError(error)) : okVoid
+  }
+
+  async submitContact(draft: ContactRequestDraft, honeypot: string): Promise<Result<void>> {
+    const { error } = await this.client.rpc('submit_site_contact', {
+      p: {
+        name: draft.name,
+        company: draft.company,
+        email: draft.email,
+        phone: draft.phone,
+        interest: draft.interest,
+        message: draft.message,
+      },
       p_website: honeypot,
     })
     return error ? err(toAppError(error)) : okVoid

@@ -1,3 +1,4 @@
+import type { ContactRequestDraft } from '../domain/contact-request'
 import type { Intake, IntakeDraft } from '../domain/intake'
 import type { Client, ClientContact, ClientDetail, ClientDraft, ContactDraft } from '../domain/client'
 import type { Result } from '@/shared/kernel/result'
@@ -19,6 +20,8 @@ export interface ClientRepository {
 export interface IntakeSubmitter {
   /** `honeypot`: campo-armadilha da página, que pessoas deixam vazio. */
   submit(draft: IntakeDraft, honeypot: string): Promise<Result<void>>
+  /** Pedido de contato da página principal; cai na mesma fila e avisa a equipe. */
+  submitContact(draft: ContactRequestDraft, honeypot: string): Promise<Result<void>>
 }
 
 /** Fila de revisão das fichas (só para quem edita clientes). */

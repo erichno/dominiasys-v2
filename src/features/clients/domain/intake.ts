@@ -58,8 +58,14 @@ export const INTAKE_STATUS_LABELS: Record<IntakeStatus, string> = {
   descartada: 'Descartada',
 }
 
+/** De onde veio: a ficha cadastral enviada pelo cliente ou o pedido de contato feito na página principal. */
+export type IntakeSource = 'ficha' | 'site'
+
 export interface Intake extends IntakeDraft {
   readonly id: string
+  readonly source: IntakeSource
+  /** Linha de negócio escolhida no pedido de contato do site (vazio se não escolheu ou se é ficha). */
+  readonly interest: string
   readonly status: IntakeStatus
   readonly submittedAt: string
   /** Cliente criado a partir da ficha (quando convertida). */
