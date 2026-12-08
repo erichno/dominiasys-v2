@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   PAYMENT_METHODS,
   STATUS_LABEL,
@@ -17,6 +17,7 @@ import {
   type FinEntry,
   type RoleOverride,
 } from '../domain/finance'
+import { baseDescription, planInstallments, validInstallments } from '../domain/projection'
 import { findSimilarEntry } from '../domain/text-import'
 import { useRun } from './use-run'
 import { Drawer, Field, type EntryTarget, type Notify, type TabKey } from './shared'
@@ -67,6 +68,11 @@ export function EntryDrawer({ data, ym, target, notify, reload, onClose, goto, o
   // Correção pontual da natureza do custo (vence a conta de custo e a categoria); vazio = automático.
   const [costNature, setCostNature] = useState<'' | 'fixo' | 'variavel' | 'misto'>(init?.cost_nature ?? '')
   const [costPct, setCostPct] = useState(String(Math.round((init?.cost_fixed_bps ?? 5000) / 100)))
+  // Parcelamento de um lançamento que já existe: "parcela X de N". Mudar o total acerta as demais parcelas da série.
+  const [instNo, setInstNo] = useState(entry?.installment_no ? String(entry.installment_no) : '')
+  const [instTotal, setInstTotal] = useState(
+    entry?.installments_total ? String(entry.installments_total) : '',
+  )
   const [repeat, setRepeat] = useState('1')
   const [repeatMode, setRepeatMode] = useState<'each' | 'split'>('each')
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -83,6 +89,20 @@ export function EntryDrawer({ data, ym, target, notify, reload, onClose, goto, o
   const effStatus: EntryStatus = onCard ? 'programado' : statuses.includes(status) ? status : statuses[0]!
   const repeatCount = Math.max(1, Math.min(60, Number(repeat) || 1))
   const isRefund = onCard && refund
+  const instBlank = !instNo.trim() && !instTotal.trim()
+  const instChanged =
+    editing &&
+    (instNo !== (entry?.installment_no ? String(entry.installment_no) : '') ||
+      instTotal !== (entry?.installments_total ? String(entry.installments_total) : ''))
+  const instPlan = useMemo(() => {
+    if (!entry || !instChanged || instBlank) return null
+    const cents = Math.abs(parseMoney(amount) ?? entry.amount_cents)
+    return planInstallments(
+      { ...entry, description, entry_date: date, amount_cents: isRefund ? -cents : cents },
+      data.entries,
+      { no: Number(instNo), total: Number(instTotal) },
+    )
+  }, [entry, instChanged, instBlank, description, date, amount, isRefund, data.entries, instNo, instTotal])
   const invoiceInfo = onCard && account?.closing_day && date ? invoiceYm(date, account.closing_day) : null
 
   function switchKind(k: EntryKind) {
@@ -105,6 +125,11 @@ export function EntryDrawer({ data, ym, target, notify, reload, onClose, goto, o
       e.category = categories.length
         ? `Escolha ${effKind === 'entrada' ? 'o segmento' : 'o tipo de custo'}.`
         : `Não há ${effKind === 'entrada' ? 'segmentos' : 'tipos de custo'} cadastrados. Crie em Cadastros.`
+    if (editing && instChanged && !instBlank) {
+      if (!validInstallments(Number(instNo), Number(instTotal)))
+        e.installments = 'Use pelo menos 2 parcelas, e a parcela atual entre 1 e o total.'
+      else if (instPlan?.error) e.installments = instPlan.error
+    }
     if (!editing && (!Number.isInteger(Number(repeat)) || Number(repeat) < 1 || Number(repeat) > 60))
       e.repeat = 'Use um número de 1 a 60.'
     setErrors(e)
@@ -162,13 +187,47 @@ export function EntryDrawer({ data, ym, target, notify, reload, onClose, goto, o
       input.cost_nature = null
       input.cost_fixed_bps = null
     }
+    // Parcelamento: este lançamento vira "n/total" (ou deixa de ser parcela, se os dois campos foram esvaziados).
+    if (editing && instChanged) {
+      if (instPlan) {
+        input.description = instPlan.description
+        input.installment_no = Number(instNo)
+        input.installments_total = Number(instTotal)
+      } else if (instBlank) {
+        input.description = baseDescription(description)
+        input.installment_no = null
+        input.installments_total = null
+      }
+      if (instPlan?.remove.length) {
+        const list = instPlan.remove.map((r) => `${r.description} (${dateBr(r.entry_date)})`).join(', ')
+        if (
+          !confirmDelete(`${instPlan.remove.length} parcela(s) em aberto que passam do novo total: ${list}`)
+        )
+          return
+      }
+    }
+    const done = instPlan
+      ? [
+          instPlan.create.length ? `${instPlan.create.length} criada(s)` : '',
+          instPlan.update.length ? `${instPlan.update.length} ajustada(s)` : '',
+          instPlan.remove.length ? `${instPlan.remove.length} apagada(s)` : '',
+        ].filter(Boolean)
+      : []
     const ok = await run(
       async () => {
         if (!editing && repeatCount > 1) await fin.createEntries(expandRepeat(input, repeatCount, repeatMode))
         else await fin.saveEntry(input)
+        // Depois do próprio lançamento: se algo falhar, ele já está salvo e dá para repetir (as parcelas são reconhecidas).
+        if (instPlan) {
+          if (instPlan.create.length) await fin.createEntries(instPlan.create)
+          for (const u of instPlan.update) await fin.saveEntry(u)
+          for (const r of instPlan.remove) await fin.deleteEntry(r.id)
+        }
       },
       editing
-        ? 'Lançamento atualizado.'
+        ? done.length
+          ? `Lançamento atualizado. Parcelas: ${done.join(', ')}.`
+          : 'Lançamento atualizado.'
         : repeatCount > 1
           ? `${repeatCount} lançamentos criados.`
           : signed < 0 && invoiceInfo
@@ -201,7 +260,7 @@ export function EntryDrawer({ data, ym, target, notify, reload, onClose, goto, o
               Apagar
             </button>
           )}
-          {editing && onProject && (
+          {editing && onProject && !entry?.installments_total && (
             <button
               type="button"
               className="btn btn-ghost btn-sm"
@@ -442,10 +501,50 @@ export function EntryDrawer({ data, ym, target, notify, reload, onClose, goto, o
           )}
         </div>
       )}
-      {entry?.installments_total && (
-        <p className="af-note">
-          Parcela {entry.installment_no}/{entry.installments_total}
-        </p>
+      {editing && (
+        <div className="fin-repeat">
+          <b>Parcelamento</b>
+          <div className="fin-grid2">
+            <Field label="Parcela nº">
+              <input inputMode="numeric" value={instNo} onChange={(e) => setInstNo(e.target.value)} />
+            </Field>
+            <Field label="De quantas parcelas">
+              <input inputMode="numeric" value={instTotal} onChange={(e) => setInstTotal(e.target.value)} />
+            </Field>
+          </div>
+          {errors.installments ? (
+            <p className="form-alert form-alert--warn" role="alert">
+              {errors.installments}
+            </p>
+          ) : (
+            <p className="af-note">
+              Ex.: este recebimento é a parcela 1 de 5 → ao salvar, as parcelas 2 a 5 são criadas nos meses
+              seguintes com o mesmo valor. Para corrigir (5 → 6), mude o total: as outras parcelas são
+              renomeadas e a que falta é criada. Em branco = sem parcelamento.
+            </p>
+          )}
+          {instPlan && !instPlan.error && (
+            <ul className="fin-inst-plan">
+              {instPlan.create.length > 0 && (
+                <li>
+                  Cria {instPlan.create.length}:{' '}
+                  {instPlan.create.map((r) => dateBr(r.entry_date)).join(' · ')}
+                </li>
+              )}
+              {instPlan.update.length > 0 && (
+                <li>Renomeia {instPlan.update.length} parcela(s) já lançada(s) para o novo total.</li>
+              )}
+              {instPlan.remove.length > 0 && (
+                <li>Apaga {instPlan.remove.length} parcela(s) em aberto que passam do total.</li>
+              )}
+              {instPlan.kept.length > 0 && (
+                <li>
+                  {instPlan.kept.length} parcela(s) já paga(s)/recebida(s) passam do total e ficam como estão.
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
       )}
       {(entry?.source_kind === 'checkout' ||
         entry?.source_kind === 'inscricao' ||

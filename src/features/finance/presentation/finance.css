@@ -4077,3 +4077,12 @@ button.fin-cost-row:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.fin-inst-plan {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
