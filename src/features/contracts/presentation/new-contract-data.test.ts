@@ -3,6 +3,10 @@ import { missingCompanyData, resolveOrigin } from './new-contract-data'
 import type { CompanySnapshot } from '@/shared/kernel/party-values'
 
 const company: CompanySnapshot = {
+  municipalRegistration: '',
+  cnae: '',
+  serviceCode: '',
+  serviceDescription: '',
   legalName: 'Domínia Ltda',
   document: '11222333000181',
   street: 'Rua A',

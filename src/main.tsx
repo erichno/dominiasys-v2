@@ -10,6 +10,7 @@ import { BoardsProvider } from '@/features/boards'
 import { ClientsProvider } from '@/features/clients'
 import { CompanyProvider } from '@/features/company'
 import { ContractsProvider } from '@/features/contracts'
+import { FinanceProvider } from '@/features/finance'
 import { NotificationsProvider } from '@/features/notifications'
 import { ProposalsProvider } from '@/features/proposals'
 import { TemplateAssistantProvider } from '@/features/template-assistant'
@@ -46,7 +47,9 @@ if (!configResult.ok) {
                     <CompanyProvider services={services.company}>
                       <TemplateAssistantProvider services={services.templateAssistant}>
                         <NotificationsProvider services={services.notifications}>
-                          <App contactUrl={configResult.config.contactUrl} />
+                          <FinanceProvider api={services.finance}>
+                            <App contactUrl={configResult.config.contactUrl} />
+                          </FinanceProvider>
                         </NotificationsProvider>
                       </TemplateAssistantProvider>
                     </CompanyProvider>

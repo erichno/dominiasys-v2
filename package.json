@@ -36,10 +36,11 @@
     "@fontsource/poppins": "^5.3.0",
     "@fontsource/raleway": "^5.3.0",
     "@supabase/supabase-js": "^2.120.0",
-    "pdfjs-dist": "^5.6.205",
+    "pdfjs-dist": "^5.7.284",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
+    "react-router-dom": "^7.18.7",
+    "tesseract.js": "^5.1.1"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",

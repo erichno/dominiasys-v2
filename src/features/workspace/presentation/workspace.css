@@ -124,9 +124,12 @@
 }
 .workspace__nav {
   display: grid;
+  /* Itens nunca encolhem abaixo do conteúdo: com menu longo, a lista rola. */
+  grid-auto-rows: max-content;
   gap: 1.25rem;
   align-content: start;
   flex: 1;
+  min-height: 0;
 }
 /* Cada assunto do menu é separado do anterior por um filete, e o título leva o celeste da marca (contraste
    8,8:1 sobre o fundo do menu): os links ficam no prata azulado, então título e item não se confundem. */
@@ -184,6 +187,8 @@
   padding: var(--page-gutter);
   padding-bottom: max(var(--page-gutter), env(safe-area-inset-bottom));
   display: grid;
+  /* Coluna que nunca passa da tela: conteúdo largo (tabelas, barras roláveis) rola dentro dele. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 1.25rem;
 }
@@ -287,6 +292,47 @@
 .dashboard__card p {
   color: var(--text-muted);
   font-size: 0.92rem;
+}
+
+/* Blocos que as features oferecem ao início (faixa de números, pendências, coluna lateral). Celular: uma
+   coluna; tablet: números lado a lado; desktop: pendências e coluna lateral lado a lado. */
+.dashboard__kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--border);
+}
+.dashboard__home {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+.dashboard__attention {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface-700);
+  overflow: hidden;
+}
+.dashboard__attention > h2 {
+  padding: 1.1rem 1rem 0;
+  font-size: 1.15rem;
+}
+.dashboard__side {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+@media (min-width: 64em) {
+  .dashboard__home {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  .dashboard__attention > h2 {
+    padding: 1.25rem 1.5rem 0;
+  }
 }
 
 /* Impressão de documentos (proposta/contrato): só o conteúdo, sem o menu lateral. */

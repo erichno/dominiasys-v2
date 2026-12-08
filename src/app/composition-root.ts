@@ -1,7 +1,7 @@
 import type { AppConfig } from './config'
 import type { AccessControlServices } from '@/features/access-control'
 import { createSupabaseAccessControl } from '@/features/access-control/infrastructure'
-import type { AiCenterServices } from '@/features/ai-center'
+import { prepareImageForAi, type AiCenterServices } from '@/features/ai-center'
 import { createSupabaseAiCenter } from '@/features/ai-center/infrastructure'
 import type { BoardsServices } from '@/features/boards'
 import { createSupabaseBoards } from '@/features/boards/infrastructure'
@@ -11,6 +11,8 @@ import type { CompanyServices } from '@/features/company'
 import { createSupabaseCompany } from '@/features/company/infrastructure'
 import type { ContractsServices } from '@/features/contracts'
 import { createSupabaseContracts } from '@/features/contracts/infrastructure'
+import type { FinanceApi } from '@/features/finance'
+import { createSupabaseFinance } from '@/features/finance/infrastructure'
 import type { NotificationsServices } from '@/features/notifications'
 import { createSupabaseNotifications } from '@/features/notifications/infrastructure'
 import type { ProposalsServices } from '@/features/proposals'
@@ -29,6 +31,7 @@ export interface AppServices {
   readonly company: CompanyServices
   readonly templateAssistant: TemplateAssistantServices
   readonly notifications: NotificationsServices
+  readonly finance: FinanceApi
 }
 
 /**
@@ -47,5 +50,10 @@ export function composeServices(config: AppConfig, appOrigin: string): AppServic
     company: createSupabaseCompany(client),
     templateAssistant: createSupabaseTemplateAssistant(client),
     notifications: createSupabaseNotifications(client),
+    finance: createSupabaseFinance(client, async (file, maxSide) => {
+      const image = await prepareImageForAi(file, { maxSide })
+      if (!image.ok) throw new Error(image.error.message)
+      return image.value
+    }),
   }
 }

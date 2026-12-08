@@ -32,7 +32,12 @@
     "supabase/functions/ai-settings/rules.test.ts",
     "supabase/functions/ai-transcribe/rules.ts",
     "supabase/functions/ai-transcribe/rules.test.ts",
-    "supabase/functions/_shared/ai"
+    "supabase/functions/_shared/ai",
+    "supabase/functions/_shared/json.ts",
+    "supabase/functions/finance-ai/rules.ts",
+    "supabase/functions/finance-ai/rules.test.ts",
+    "supabase/functions/finance-read-image/rules.ts",
+    "supabase/functions/finance-read-image/rules.test.ts"
   ],
   // Composição e adaptador do banco usam Deno/npm: — verificados pelo Deno, não aqui.
   "exclude": ["supabase/functions/_shared/ai/index.ts", "supabase/functions/_shared/ai/supabase-store.ts"]

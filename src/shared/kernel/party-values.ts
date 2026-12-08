@@ -44,6 +44,10 @@ export interface CompanySnapshot {
   readonly pixKey: string
   readonly bank: string
   readonly beneficiary: string
+  readonly municipalRegistration: string
+  readonly cnae: string
+  readonly serviceCode: string
+  readonly serviceDescription: string
 }
 
 interface AddressParts {
@@ -91,6 +95,10 @@ export function clientValues(client: ClientSnapshot): Record<string, string> {
   }
 }
 
+/** CNAE de 7 dígitos no formato oficial (6204000 → 6204-0/00). */
+export const formatCnae = (cnae: string) =>
+  /^\d{7}$/.test(cnae) ? `${cnae.slice(0, 4)}-${cnae.slice(4, 5)}/${cnae.slice(5)}` : cnae
+
 export function companyValues(company: CompanySnapshot): Record<string, string> {
   return {
     empresa_razao_social: company.legalName,
@@ -105,6 +113,9 @@ export function companyValues(company: CompanySnapshot): Record<string, string> 
     empresa_pix: company.pixKey,
     empresa_banco: company.bank,
     empresa_favorecido: company.beneficiary,
+    empresa_inscricao_municipal: company.municipalRegistration,
+    empresa_cnae: formatCnae(company.cnae),
+    empresa_servico: [company.serviceCode, company.serviceDescription].filter(Boolean).join(' – '),
   }
 }
 
@@ -163,6 +174,10 @@ export function companyFromJson(json: Record<string, unknown>): CompanySnapshot 
     pixKey: str(json.pix_key),
     bank: str(json.bank),
     beneficiary: str(json.beneficiary),
+    municipalRegistration: str(json.municipal_registration),
+    cnae: str(json.cnae),
+    serviceCode: str(json.service_code),
+    serviceDescription: str(json.service_description),
   }
 }
 

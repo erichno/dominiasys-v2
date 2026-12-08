@@ -21,6 +21,11 @@ export interface CompanyProfile {
   readonly pixKey: string
   readonly bank: string
   readonly beneficiary: string
+  /** Dados fiscais da NFS-e: inscrição municipal, CNAE (7 dígitos) e o serviço (código e descrição da lista). */
+  readonly municipalRegistration: string
+  readonly cnae: string
+  readonly serviceCode: string
+  readonly serviceDescription: string
 }
 
 export const EMPTY_COMPANY: CompanyProfile = {
@@ -41,4 +46,8 @@ export const EMPTY_COMPANY: CompanyProfile = {
   pixKey: '',
   bank: '',
   beneficiary: '',
+  municipalRegistration: '',
+  cnae: '',
+  serviceCode: '',
+  serviceDescription: '',
 }
