@@ -17,6 +17,16 @@ export interface FeatureRoute {
   component: LazyExoticComponent<ComponentType>
 }
 
+/**
+ * Bloco que a feature oferece ao início do painel (só aparece para quem pode ver a feature):
+ * `kpi` = faixa de números no topo; `pending` = "Precisa da sua atenção"; `side` = coluna lateral.
+ */
+export interface FeatureHomeBlock {
+  id: string
+  slot: 'kpi' | 'pending' | 'side'
+  component: LazyExoticComponent<ComponentType>
+}
+
 export interface FeatureManifest {
   /** Chave da funcionalidade registrada em public.features (permissão). */
   key: string
@@ -26,6 +36,8 @@ export interface FeatureManifest {
   navGroup: string
   nav: FeatureNavItem[]
   routes: FeatureRoute[]
+  /** Blocos do início do painel (opcional). */
+  home?: FeatureHomeBlock[]
 }
 
 export const defineFeature = (manifest: FeatureManifest): FeatureManifest => manifest

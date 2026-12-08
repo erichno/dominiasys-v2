@@ -100,6 +100,23 @@ await ai.complete({ purpose, actorId }, { user: 'Liste os lançamentos da Imagem
 
 Uso sem modelo próprio cai no padrão; trocar modelo, prompt ou preço na Central vale na hora, sem mudar código. Toda chamada fica em `ai_usage_log` (com tokens e custo estimado); toda mudança de configuração, em `ai_audit_log`; toda mudança de prompt, em `ai_prompt_history`. Detalhes em [docs/arquitetura.md](docs/arquitetura.md#central-de-ia-feature-ai-center).
 
+## Finanças
+
+Caixa da empresa, trazido do módulo Finanças do projeto de referência (milenacavichi) com todas as funções:
+
+- **Visão geral** do mês: saldo no dia 1, entradas e saídas (recebidas/a receber, pagas/em aberto), do saldo de hoje (para bater com o banco) ao último dia, fluxo de caixa do ano, fechamento, contratos fechados por segmento, entradas por segmento e distribuição de custos (fatura de cartão repartida pelas categorias dos itens), próximos vencimentos e alerta de aporte de capital.
+- **Lançamentos**: entradas e saídas com status, forma de pagamento, nota fiscal, parcelas e repetição, separação para fundos a partir de uma venda, filtros e soma do filtro.
+- **Extratos e conciliação**: OFX, CSV, PDF (texto ou páginas lidas pela IA), prints do app do banco (IA com visão, conferindo pelo "saldo do dia"; sem IA, OCR no navegador) ou texto colado. Triagem por confiança (prontas, conferir, classificar) aprendendo com as decisões anteriores, sugestão por IA, aprovação em lote com desfazer, regras automáticas por contraparte e indicador de acerto.
+- **Cartões**: faturas por mês (fechamento e vencimento), importação de fatura, compras pessoais, estornos e cor de cada cartão.
+- **Fundos e reservas**: regras de separação (% e/ou valor fixo), reservado × enviado à caixinha, resgates (também programados), rendimento, ajuste e saldo de abertura; fechamento do mês por fundo.
+- **Custos**: natureza de cada gasto (fixo, variável ou misto), custo fixo previsto e ponto de equilíbrio do mês.
+- **Metas**: meta de faturamento, ponto de equilíbrio, limite MEI, custo operacional e mix de serviços planejado por mês.
+- **Balanço do ano**: demonstrativo mês a mês, filtros e grupos de análise, contratos fechados, comparação com o ano anterior e **análise por IA**.
+- **Cadastros**: contas e cartões, categorias (receita, aporte, venda extra, pagamento de fatura), histórico de cargas com "desfazer lote".
+- **Início do painel**: "A pagar no mês", pagamentos pendentes com "Marcar pago" e pagamentos realizados.
+
+A IA passa pela Central de IA: três usos com prompt editável — `financas.classificar`, `financas.analise` e `financas.leitura` (este precisa de um modelo que leia imagens: confira com **Testar imagem**). O que a Domínia ainda não tem — recebimentos de clientes vindos de outro módulo e catálogo de produtos com preço — fica atrás de portas sem fonte: as telas escondem essas importações até existir o módulo.
+
 ## Supabase (produção)
 
 1. Crie o projeto (conta própria da Domínia — não reutilize o do `milenacavichi`).
@@ -107,7 +124,7 @@ Uso sem modelo próprio cai no padrão; trocar modelo, prompt ou preço na Centr
 3. **Authentication → Providers**: mantenha **Email habilitado** e desative **Allow new users to sign up**. ⚠️ Não desative o provedor de e-mail: isso impede o login de todos. (No `config.toml` local, `[auth.email] enable_signup` é o liga/desliga do _provedor_; o cadastro público é `[auth] enable_signup`.)
 4. **Authentication → URL Configuration**: cadastre a URL de produção (e `http://localhost:5173`) em Site URL / Redirect URLs — o convite e a recuperação de senha voltam para `/definir-senha`.
 5. Política de senha: mínimo de 10 caracteres (alinhado a `PASSWORD_MIN_LENGTH` no front e às regras da função).
-6. `supabase secrets set ALLOWED_ORIGINS=https://<dominio-de-producao>` e `supabase functions deploy users ai-settings ai-transcribe`.
+6. `supabase secrets set ALLOWED_ORIGINS=https://<dominio-de-producao>` e `supabase functions deploy users ai-settings ai-transcribe finance-ai finance-read-image`.
 7. SMTP próprio (o e-mail padrão do Supabase é limitado e só serve para testes).
 8. Crie o primeiro superadmin (acima) e **ative 2FA** quando a feature existir (ver "Próximos passos").
 

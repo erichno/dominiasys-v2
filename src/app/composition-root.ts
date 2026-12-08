@@ -1,7 +1,7 @@
 import type { AppConfig } from './config'
 import type { AccessControlServices } from '@/features/access-control'
 import { createSupabaseAccessControl } from '@/features/access-control/infrastructure'
-import type { AiCenterServices } from '@/features/ai-center'
+import { prepareImageForAi, type AiCenterServices } from '@/features/ai-center'
 import { createSupabaseAiCenter } from '@/features/ai-center/infrastructure'
 import type { BoardsServices } from '@/features/boards'
 import { createSupabaseBoards } from '@/features/boards/infrastructure'
@@ -9,6 +9,8 @@ import type { ClientsServices } from '@/features/clients'
 import { createSupabaseClients } from '@/features/clients/infrastructure'
 import type { ContractsServices } from '@/features/contracts'
 import { createSupabaseContracts } from '@/features/contracts/infrastructure'
+import type { FinanceApi } from '@/features/finance'
+import { createSupabaseFinance } from '@/features/finance/infrastructure'
 import type { ProposalsServices } from '@/features/proposals'
 import { createSupabaseProposals } from '@/features/proposals/infrastructure'
 import { createSupabaseClient } from '@/shared/infrastructure/supabase-client'
@@ -20,6 +22,7 @@ export interface AppServices {
   readonly clients: ClientsServices
   readonly proposals: ProposalsServices
   readonly contracts: ContractsServices
+  readonly finance: FinanceApi
 }
 
 /**
@@ -35,5 +38,10 @@ export function composeServices(config: AppConfig, appOrigin: string): AppServic
     clients: createSupabaseClients(client),
     proposals: createSupabaseProposals(client),
     contracts: createSupabaseContracts(client),
+    finance: createSupabaseFinance(client, async (file, maxSide) => {
+      const image = await prepareImageForAi(file, { maxSide })
+      if (!image.ok) throw new Error(image.error.message)
+      return image.value
+    }),
   }
 }

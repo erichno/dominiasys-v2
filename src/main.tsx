@@ -9,6 +9,7 @@ import { AiCenterProvider } from '@/features/ai-center'
 import { BoardsProvider } from '@/features/boards'
 import { ClientsProvider } from '@/features/clients'
 import { ContractsProvider } from '@/features/contracts'
+import { FinanceProvider } from '@/features/finance'
 import { ProposalsProvider } from '@/features/proposals'
 import './shared/ui' // tokens e estilos do design system (provisório)
 
@@ -40,7 +41,9 @@ if (!configResult.ok) {
               <ClientsProvider services={services.clients}>
                 <ProposalsProvider services={services.proposals}>
                   <ContractsProvider services={services.contracts}>
-                    <App contactUrl={configResult.config.contactUrl} />
+                    <FinanceProvider api={services.finance}>
+                      <App contactUrl={configResult.config.contactUrl} />
+                    </FinanceProvider>
                   </ContractsProvider>
                 </ProposalsProvider>
               </ClientsProvider>
