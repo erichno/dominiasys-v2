@@ -1,7 +1,7 @@
 import { lazy } from 'react'
 import { defineFeature } from '@/shared/kernel/feature-manifest'
 
-/** "Finanças" no painel. A chave é a mesma de public.features (migration 20261208000000). */
+/** "Finanças" no painel. A chave é a mesma de public.features (migration 20261215000000). */
 export const financeManifest = defineFeature({
   key: 'financas',
   label: 'Finanças',
