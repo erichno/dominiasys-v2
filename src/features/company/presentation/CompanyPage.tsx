@@ -3,6 +3,7 @@ import { useCompany } from './company-context'
 import type { CompanyProfile } from '../domain/company'
 import { useAccess } from '@/features/access-control'
 import { formatDocument, formatZip, onlyDigits } from '@/shared/kernel/document'
+import { formatCnae } from '@/shared/kernel/party-values'
 import { useLoad } from '@/shared/kernel/use-load'
 import { Alert, Button, Card, PageHeader, Spinner, TextField } from '@/shared/ui'
 
@@ -61,6 +62,45 @@ function CompanyForm({ initial }: { initial: CompanyProfile }) {
             value={draft.email}
             disabled={!canEdit}
             onChange={(event) => set({ email: event.target.value })}
+          />
+        </div>
+      </Card>
+
+      <Card className="co-section">
+        <h2>Dados fiscais (NFS-e)</h2>
+        <div className="ds-form-grid">
+          <TextField
+            label="Inscrição municipal"
+            value={draft.municipalRegistration}
+            maxLength={30}
+            disabled={!canEdit}
+            onChange={(event) => set({ municipalRegistration: event.target.value })}
+          />
+          <TextField
+            label="CNAE"
+            value={formatCnae(onlyDigits(draft.cnae))}
+            inputMode="numeric"
+            maxLength={9}
+            placeholder="0000-0/00"
+            hint="A atividade da nota fiscal (ex.: 6204-0/00, consultoria em TI)."
+            disabled={!canEdit}
+            onChange={(event) => set({ cnae: onlyDigits(event.target.value).slice(0, 7) })}
+          />
+          <TextField
+            label="Código do serviço"
+            value={draft.serviceCode}
+            maxLength={10}
+            placeholder="01.06"
+            hint="Item da lista de serviços da NFS-e."
+            disabled={!canEdit}
+            onChange={(event) => set({ serviceCode: event.target.value })}
+          />
+          <TextField
+            label="Descrição do serviço"
+            value={draft.serviceDescription}
+            maxLength={160}
+            disabled={!canEdit}
+            onChange={(event) => set({ serviceDescription: event.target.value })}
           />
         </div>
       </Card>

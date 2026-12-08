@@ -4021,3 +4021,49 @@ button.fin-cost-row:hover {
     margin-right: 1.5rem;
   }
 }
+
+/* Metas · regime tributário (Simples Nacional). */
+.fin-tax-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.fin-tax-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-800);
+}
+.fin-tax-grid dt {
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+.fin-tax-grid dd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+.fin-tax-grid strong {
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.fin-tax-grid strong.is-ok {
+  color: var(--ok);
+}
+.fin-tax-grid small {
+  color: var(--ink-mute);
+}
+.fin-tax-limit {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: 0.85rem;
+}
+.fin-tax .form-alert {
+  margin: 0 0 10px;
+}

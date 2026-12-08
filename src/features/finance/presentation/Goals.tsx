@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import {
   brl,
-  brlK,
   monthEntries,
   monthName,
   moneyField,
@@ -13,6 +12,8 @@ import {
 import { useRun } from './use-run'
 import { Drawer, Field, Kpi, type Ctx } from './shared'
 import { confirmDelete } from './confirm'
+import { TaxCard } from './TaxCard'
+import { ANNEX_LABEL, TAX_REGIME_LABEL, type SimplesAnnex, type TaxRegime } from '../domain/tax'
 import { useFinance } from './finance-context'
 
 export function Goals({ data, ym, canEdit, notify, reload }: Ctx) {
@@ -41,8 +42,6 @@ export function Goals({ data, ym, canEdit, notify, reload }: Ctx) {
       data.accounts.find((a) => a.id === e.account_id)?.kind === 'conta',
   )
   const ytd = revenueOf(ytdEntries, data.categories)
-  const meiPct = s.mei_limit_cents ? ytd / s.mei_limit_cents : 0
-  const meiTone = meiPct > 0.9 ? 'danger' : meiPct > 0.75 ? 'warn' : 'ok'
 
   const mix = data.mixItems.filter((i) => !i.archived_at)
   // A quantidade muda na hora na tela e é gravada pouco depois do último clique — cliques rápidos não se perdem.
@@ -135,20 +134,7 @@ export function Goals({ data, ym, canEdit, notify, reload }: Ctx) {
           </div>
         </div>
 
-        <div className="af-card fin-mei">
-          <h2>Limite anual MEI</h2>
-          <strong className="fin-mei-val">
-            {brl(ytd)} <small>/ {s.mei_limit_cents ? brlK(s.mei_limit_cents) : 'sem limite'}</small>
-          </strong>
-          <div className="fin-fund-track">
-            <i className={`is-${meiTone}`} style={{ width: `${Math.min(100, meiPct * 100)}%` }} />
-          </div>
-          <p className="muted fin-note">
-            Receita de janeiro a {monthName(m)} ({Math.round(meiPct * 100)}% do limite). Só entradas de
-            segmentos que contam como receita entram na soma — aporte, reembolso e rendimento ficam de fora
-            (ajuste em Cadastros).
-          </p>
-        </div>
+        <TaxCard data={data} ym={ym} ytd={ytd} onEdit={canEdit ? () => setEditGoals(true) : undefined} />
       </section>
 
       <section className="fin-pair">
@@ -364,6 +350,12 @@ function GoalsDrawer({
   const [goal, setGoal] = useState(moneyField(s.revenue_goal_cents))
   const [be, setBe] = useState(moneyField(s.break_even_cents))
   const [mei, setMei] = useState(moneyField(s.mei_limit_cents))
+  const [regime, setRegime] = useState<TaxRegime>(s.tax_regime)
+  const [annex, setAnnex] = useState<SimplesAnnex>(s.simples_annex)
+  const [start, setStart] = useState(s.activity_start ?? '')
+  const [rate, setRate] = useState(
+    s.simples_rate_bps != null ? String(s.simples_rate_bps / 100).replace('.', ',') : '',
+  )
   const [errors, setErrors] = useState<Record<string, string>>({})
   const { busy, run } = useRun(notify, reload)
   async function submit() {
@@ -380,11 +372,24 @@ function GoalsDrawer({
     const g = parse(goal, 'goal'),
       b = parse(be, 'be'),
       m = parse(mei, 'mei')
+    // Alíquota informada: "6,72" → 672 pontos-base; vazio = calcular pela tabela.
+    const rateNum = rate.trim() ? Number(rate.replace(',', '.')) : null
+    if (rateNum !== null && !(rateNum > 0 && rateNum <= 100))
+      e.rate = 'Informe a alíquota em %, por exemplo 6,72.'
     setErrors(e)
     if (Object.keys(e).length) return
     if (
       await run(
-        () => fin.saveSettings({ revenue_goal_cents: g, break_even_cents: b, mei_limit_cents: m }),
+        () =>
+          fin.saveSettings({
+            revenue_goal_cents: g,
+            break_even_cents: b,
+            mei_limit_cents: m,
+            tax_regime: regime,
+            simples_annex: annex,
+            activity_start: start || null,
+            simples_rate_bps: rateNum === null ? null : Math.round(rateNum * 100),
+          }),
         'Metas salvas.',
       )
     )
@@ -392,7 +397,7 @@ function GoalsDrawer({
   }
   return (
     <Drawer
-      title="Editar metas"
+      title="Metas e regime tributário"
       onClose={onClose}
       footer={
         <>
@@ -421,9 +426,54 @@ function GoalsDrawer({
       >
         <input inputMode="decimal" value={be} onChange={(e) => setBe(e.target.value)} placeholder="0,00" />
       </Field>
-      <Field label="Limite anual do MEI (R$)" error={errors.mei} hint="Deixe 0 para não acompanhar.">
-        <input inputMode="decimal" value={mei} onChange={(e) => setMei(e.target.value)} />
+      <Field label="Regime tributário">
+        <select value={regime} onChange={(e) => setRegime(e.target.value as TaxRegime)}>
+          {(Object.keys(TAX_REGIME_LABEL) as TaxRegime[]).map((k) => (
+            <option key={k} value={k}>
+              {TAX_REGIME_LABEL[k]}
+            </option>
+          ))}
+        </select>
       </Field>
+      {regime === 'simples' && (
+        <>
+          <Field
+            label="Anexo"
+            hint="Consultoria e desenvolvimento em TI (CNAE 6204-0/00, 6201-5/01…): Anexo V, ou III com Fator R de 28% ou mais."
+          >
+            <select value={annex} onChange={(e) => setAnnex(e.target.value as SimplesAnnex)}>
+              {(Object.keys(ANNEX_LABEL) as SimplesAnnex[]).map((k) => (
+                <option key={k} value={k}>
+                  {ANNEX_LABEL[k]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field
+            label="Início das atividades"
+            hint="Nos primeiros 12 meses a receita bruta é proporcionalizada. Sem data, vale o mês da primeira receita lançada."
+          >
+            <input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+          </Field>
+          <Field
+            label="Alíquota efetiva informada pelo contador (%)"
+            error={errors.rate}
+            hint="Opcional. Preenchida, vale no lugar do cálculo pela tabela."
+          >
+            <input
+              inputMode="decimal"
+              value={rate}
+              onChange={(e) => setRate(e.target.value)}
+              placeholder="ex.: 6,72"
+            />
+          </Field>
+        </>
+      )}
+      {regime === 'mei' && (
+        <Field label="Limite anual do MEI (R$)" error={errors.mei} hint="Deixe 0 para não acompanhar.">
+          <input inputMode="decimal" value={mei} onChange={(e) => setMei(e.target.value)} />
+        </Field>
+      )}
     </Drawer>
   )
 }

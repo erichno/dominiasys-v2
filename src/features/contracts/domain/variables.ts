@@ -128,6 +128,13 @@ export const VARIABLES: readonly VariableDef[] = [
   { key: 'empresa_pix', label: 'Chave PIX da Domínia', group: 'Contratada (Domínia)' },
   { key: 'empresa_banco', label: 'Banco da Domínia', group: 'Contratada (Domínia)' },
   { key: 'empresa_favorecido', label: 'Favorecido do pagamento', group: 'Contratada (Domínia)' },
+  {
+    key: 'empresa_inscricao_municipal',
+    label: 'Inscrição municipal da Domínia',
+    group: 'Contratada (Domínia)',
+  },
+  { key: 'empresa_cnae', label: 'CNAE da Domínia', group: 'Contratada (Domínia)' },
+  { key: 'empresa_servico', label: 'Serviço da NFS-e (código e descrição)', group: 'Contratada (Domínia)' },
 
   { key: 'proposta_numero', label: 'Número da proposta', group: 'Proposta' },
   { key: 'proposta_titulo', label: 'Título da proposta', group: 'Proposta' },

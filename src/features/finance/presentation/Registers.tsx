@@ -126,10 +126,11 @@ export function Registers({ data, canEdit, notify, reload }: Ctx) {
                             .join(' · ')}
                         </small>
                       )}
-                      {k === 'saida' && (c.settles_card || c.archived_at) && (
+                      {k === 'saida' && (c.settles_card || c.counts_payroll || c.archived_at) && (
                         <small>
                           {[
                             c.settles_card ? 'Pagamento de fatura (não é custo)' : '',
+                            c.counts_payroll ? 'Folha (Fator R)' : '',
                             c.archived_at ? 'arquivada' : '',
                           ]
                             .filter(Boolean)
@@ -477,6 +478,7 @@ function CategoryDrawer({
   const [name, setName] = useState(edit?.name ?? '')
   const [rev, setRev] = useState(edit?.counts_revenue ?? true)
   const [settles, setSettles] = useState(edit?.settles_card ?? false)
+  const [payroll, setPayroll] = useState(edit?.counts_payroll ?? false)
   const [aporte, setAporte] = useState(edit?.is_aporte ?? false)
   const [extra, setExtra] = useState(edit?.is_extra ?? false)
   const [error, setError] = useState('')
@@ -493,6 +495,7 @@ function CategoryDrawer({
             name,
             counts_revenue: rev,
             settles_card: settles,
+            counts_payroll: payroll && !settles,
             is_aporte: aporte,
             is_extra: extra && !aporte,
           }),
@@ -577,6 +580,20 @@ function CategoryDrawer({
           <span>
             É pagamento de fatura de cartão (move o caixa, mas não é custo: os itens do cartão é que contam,
             cada um na sua categoria)
+          </span>
+        </label>
+      )}
+      {kind === 'saida' && (
+        <label className="af-checkbox-row">
+          <input
+            type="checkbox"
+            checked={payroll}
+            onChange={(e) => setPayroll(e.target.checked)}
+            disabled={settles}
+          />
+          <span>
+            É folha de pagamento (salários, pró-labore e encargos): entra no Fator R do Simples Nacional.
+            Prestadores PJ não contam.
           </span>
         </label>
       )}

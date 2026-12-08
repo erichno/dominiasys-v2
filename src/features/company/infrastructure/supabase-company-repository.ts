@@ -22,10 +22,14 @@ interface CompanyRow {
   pix_key: string
   bank: string
   beneficiary: string
+  municipal_registration: string
+  cnae: string
+  service_code: string
+  service_description: string
 }
 
 const COLUMNS =
-  'legal_name, document, address_street, address_number, address_complement, address_district, zip, city, state, phone, email, rep_name, rep_document, rep_role, pix_key, bank, beneficiary'
+  'legal_name, document, address_street, address_number, address_complement, address_district, zip, city, state, phone, email, rep_name, rep_document, rep_role, pix_key, bank, beneficiary, municipal_registration, cnae, service_code, service_description'
 
 const toProfile = (row: CompanyRow): CompanyProfile => ({
   legalName: row.legal_name,
@@ -45,6 +49,10 @@ const toProfile = (row: CompanyRow): CompanyProfile => ({
   pixKey: row.pix_key,
   bank: row.bank,
   beneficiary: row.beneficiary,
+  municipalRegistration: row.municipal_registration,
+  cnae: row.cnae,
+  serviceCode: row.service_code,
+  serviceDescription: row.service_description,
 })
 
 const toRow = (profile: CompanyProfile): CompanyRow => ({
@@ -65,6 +73,10 @@ const toRow = (profile: CompanyProfile): CompanyRow => ({
   pix_key: profile.pixKey,
   bank: profile.bank,
   beneficiary: profile.beneficiary,
+  municipal_registration: profile.municipalRegistration,
+  cnae: profile.cnae,
+  service_code: profile.serviceCode,
+  service_description: profile.serviceDescription,
 })
 
 export class SupabaseCompanyRepository implements CompanyRepository {

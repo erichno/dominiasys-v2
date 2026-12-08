@@ -119,7 +119,9 @@ export class SupabaseFinanceRepository implements FinanceRepository {
       ),
       c
         .from('fin_settings')
-        .select('revenue_goal_cents, break_even_cents, mei_limit_cents, show_projection')
+        .select(
+          'revenue_goal_cents, break_even_cents, mei_limit_cents, show_projection, tax_regime, simples_annex, activity_start, simples_rate_bps',
+        )
         .eq('id', true)
         .single(),
       c.from('fin_opex_items').select('*').order('position').order('label'),
@@ -299,6 +301,7 @@ export class SupabaseFinanceRepository implements FinanceRepository {
       settles_card: row.kind === 'saida' && !!row.settles_card,
       is_aporte: row.kind === 'entrada' && !!row.is_aporte,
       is_extra: row.kind === 'entrada' && !!row.is_extra,
+      counts_payroll: row.kind === 'saida' && !!row.counts_payroll,
     }
     const { error } = id
       ? await this.db.from('fin_categories').update(clean).eq('id', id)

@@ -2,6 +2,7 @@
 // Trazido do módulo Finanças do projeto de referência; as leituras e escritas no banco ficam no adaptador
 // (infrastructure/) atrás das portas (application/ports.ts).
 import type { CostAccount, CostNature } from './costs'
+import type { TaxSettings } from './tax'
 
 export type AccountKind = 'conta' | 'cartao'
 export type EntryKind = 'entrada' | 'saida'
@@ -33,6 +34,8 @@ export type FinCategory = {
   is_aporte: boolean
   /** Entrada de venda extra (avulsa, depois do contrato): não é contrato fechado, é somada à parte nos relatórios de vendas. */
   is_extra: boolean
+  /** Só saída: entra na folha de salários do Fator R do Simples (salários, pró-labore, encargos). */
+  counts_payroll: boolean
   /** Só saída: natureza padrão do custo (fixo, variável, misto) para quem não tem conta de custo classificada. */
   cost_nature: CostNature | null
   /** Misto: parte fixa em pontos-base (10000 = 100%). */
@@ -110,7 +113,7 @@ export type FinSettings = {
   break_even_cents: number
   mei_limit_cents: number
   show_projection: boolean
-}
+} & TaxSettings
 export type OpexItem = { id: string; label: string; amount_cents: number; position: number }
 export type MixItem = {
   id: string
@@ -205,8 +208,10 @@ export const SUGGESTED_INCOME: { name: string; counts_revenue: boolean }[] = [
   { name: 'Outros', counts_revenue: true },
 ]
 export const SUGGESTED_COST = [
-  'Mão de obra',
+  'Salários e encargos',
   'Pró-labore',
+  'Mão de obra (terceiros)',
+  'DAS (Simples Nacional)',
   'Impostos e taxas',
   'Contas fixas',
   'Cartões',
@@ -218,6 +223,9 @@ export const SUGGESTED_COST = [
   'Alimentação',
   'Outros',
 ]
+
+/** Categoria de saída que entra na folha do Fator R (salários, pró-labore, encargos — não terceiros PJ). */
+export const isPayrollName = (name: string) => /sal[áa]rio|pr[óo].?labore|encargo|folha|inss|fgts/i.test(name)
 
 /** Categoria de entrada que marca venda extra (extensão de um contrato já fechado) pelo nome. */
 export const isExtraName = (name: string) => /venda.*extra|extra.*venda|foto.*extra|extra.*foto/i.test(name)
@@ -233,6 +241,7 @@ export function suggestedCategoryRows(existing: Pick<FinCategory, 'kind' | 'name
       is_aporte: /aporte/i.test(c.name),
       is_extra: isExtraName(c.name),
       settles_card: false,
+      counts_payroll: false,
       position: i,
     })),
     ...SUGGESTED_COST.map((name, i) => ({
@@ -242,6 +251,7 @@ export function suggestedCategoryRows(existing: Pick<FinCategory, 'kind' | 'name
       is_aporte: false,
       is_extra: false,
       settles_card: /cart[ãa]o|cart[õo]es|fatura/i.test(name),
+      counts_payroll: isPayrollName(name),
       position: i,
     })),
   ].filter((r) => !has.has(`${r.kind}:${r.name.toLowerCase()}`))

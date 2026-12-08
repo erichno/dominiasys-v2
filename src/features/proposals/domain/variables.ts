@@ -56,6 +56,8 @@ export const VARIABLES: readonly VariableDef[] = [
   { key: 'empresa_email', label: 'E-mail da Domínia', group: 'Domínia' },
   { key: 'empresa_representante_nome', label: 'Representante da Domínia', group: 'Domínia' },
   { key: 'empresa_pix', label: 'Chave PIX da Domínia', group: 'Domínia' },
+  { key: 'empresa_inscricao_municipal', label: 'Inscrição municipal da Domínia', group: 'Domínia' },
+  { key: 'empresa_cnae', label: 'CNAE da Domínia', group: 'Domínia' },
 
   { key: 'proposta_titulo', label: 'Título da proposta', group: 'Proposta' },
   { key: 'proposta_validade', label: 'Validade (dd/mm/aaaa)', group: 'Proposta' },

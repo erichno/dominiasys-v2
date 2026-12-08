@@ -28,6 +28,7 @@ const withAccount = (): FinData => ({
       settles_card: false,
       is_aporte: false,
       is_extra: false,
+      counts_payroll: false,
       cost_nature: null,
       cost_fixed_bps: null,
       position: 0,

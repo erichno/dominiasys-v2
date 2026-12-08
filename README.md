@@ -123,7 +123,7 @@ Caixa da empresa, trazido do módulo Finanças do projeto de referência (milena
 - **Cartões**: faturas por mês (fechamento e vencimento), importação de fatura, compras pessoais, estornos e cor de cada cartão.
 - **Fundos e reservas**: regras de separação (% e/ou valor fixo), reservado × enviado à caixinha, resgates (também programados), rendimento, ajuste e saldo de abertura; fechamento do mês por fundo.
 - **Custos**: natureza de cada gasto (fixo, variável ou misto), custo fixo previsto e ponto de equilíbrio do mês.
-- **Metas**: meta de faturamento, ponto de equilíbrio, limite MEI, custo operacional e mix de serviços planejado por mês.
+- **Metas e regime tributário**: meta de faturamento, ponto de equilíbrio, custo operacional, mix de serviços planejado por mês e o regime da empresa. No **Simples Nacional** (padrão): receita bruta dos 12 meses (proporcional nos primeiros meses), Fator R pelas categorias marcadas como folha, anexo (V ou III), alíquota efetiva e DAS estimado do mês pelas tabelas da LC 155/2016 (ou a alíquota informada pelo contador), teto de R$ 4,8 mi e receitas sem nota fiscal. MEI, Lucro Presumido e Real também podem ser escolhidos.
 - **Balanço do ano**: demonstrativo mês a mês, filtros e grupos de análise, contratos fechados, comparação com o ano anterior e **análise por IA**.
 - **Cadastros**: contas e cartões, categorias (receita, aporte, venda extra, pagamento de fatura), histórico de cargas com "desfazer lote".
 - **Início do painel**: "A pagar no mês", pagamentos pendentes com "Marcar pago" e pagamentos realizados.

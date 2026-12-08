@@ -1,6 +1,6 @@
 import type { CompanyProfile } from './company'
 import { parseCnpj, parseCpf, parseEmail, parseState, parseZip, text } from '@/shared/kernel/fields'
-import { ok, type Result } from '@/shared/kernel/result'
+import { appError, err, ok, type Result } from '@/shared/kernel/result'
 
 /** Valida e normaliza os dados da empresa (devolve o primeiro problema encontrado). */
 export function parseCompanyProfile(draft: CompanyProfile): Result<CompanyProfile> {
@@ -38,6 +38,15 @@ export function parseCompanyProfile(draft: CompanyProfile): Result<CompanyProfil
   if (!bank.ok) return bank
   const beneficiary = text(draft.beneficiary, 'o favorecido', 160)
   if (!beneficiary.ok) return beneficiary
+  const municipalRegistration = text(draft.municipalRegistration, 'a inscrição municipal', 30)
+  if (!municipalRegistration.ok) return municipalRegistration
+  const cnae = draft.cnae.replace(/\D/g, '')
+  if (cnae && cnae.length !== 7)
+    return err(appError('cnae-invalid', 'O CNAE tem 7 dígitos (ex.: 6204-0/00).'))
+  const serviceCode = text(draft.serviceCode, 'o código do serviço', 10)
+  if (!serviceCode.ok) return serviceCode
+  const serviceDescription = text(draft.serviceDescription, 'a descrição do serviço', 160)
+  if (!serviceDescription.ok) return serviceDescription
   return ok({
     legalName: legalName.value,
     document: document.value,
@@ -56,5 +65,9 @@ export function parseCompanyProfile(draft: CompanyProfile): Result<CompanyProfil
     pixKey: pixKey.value,
     bank: bank.value,
     beneficiary: beneficiary.value,
+    municipalRegistration: municipalRegistration.value,
+    cnae,
+    serviceCode: serviceCode.value,
+    serviceDescription: serviceDescription.value,
   })
 }

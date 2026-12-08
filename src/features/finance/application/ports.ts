@@ -52,6 +52,7 @@ export interface NewCategoryRow {
   counts_revenue: boolean
   is_aporte: boolean
   is_extra: boolean
+  counts_payroll: boolean
   settles_card: boolean
   position: number
 }
@@ -64,6 +65,7 @@ export interface CategoryInput {
   settles_card?: boolean
   is_aporte?: boolean
   is_extra?: boolean
+  counts_payroll?: boolean
 }
 
 export interface FundMoveInput {

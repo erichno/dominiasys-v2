@@ -80,6 +80,10 @@ export const clientSnapshot = (overrides: Partial<ClientSnapshot> = {}): ClientS
 })
 
 export const companySnapshot = (overrides: Partial<CompanySnapshot> = {}): CompanySnapshot => ({
+  municipalRegistration: '',
+  cnae: '',
+  serviceCode: '',
+  serviceDescription: '',
   legalName: 'Domínia Teste Ltda',
   document: '11222333000181',
   street: 'Rua Modelo',
