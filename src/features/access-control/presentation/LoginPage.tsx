@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './auth-context'
 import { resolvePostLoginPath } from './navigation'
+import { GUEST_ROLE } from '../domain/role'
 import { Alert, BrandLogo, Button, Card, Spinner, TextField } from '@/shared/ui'
 
 type Mode = 'sign-in' | 'forgot'
@@ -25,7 +26,13 @@ export default function LoginPage() {
   }
   // Logado — com acesso carregado ou não. Se o acesso falhou, o painel mostra o erro e oferece "Sair".
   if (state.status === 'authenticated' || state.status === 'access-error') {
-    return <Navigate to={resolvePostLoginPath((location.state as { from?: unknown } | null)?.from)} replace />
+    const guest = state.status === 'authenticated' && state.access.profile.role === GUEST_ROLE
+    return (
+      <Navigate
+        to={resolvePostLoginPath((location.state as { from?: unknown } | null)?.from, guest)}
+        replace
+      />
+    )
   }
 
   const switchMode = (next: Mode) => {

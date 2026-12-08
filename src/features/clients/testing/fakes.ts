@@ -1,8 +1,11 @@
 // Adaptador EM MEMÓRIA da porta — testa casos de uso e telas sem Supabase, sem rede e sem Docker.
 import { createClientUseCases } from '../application/client-use-cases'
-import type { ClientRepository } from '../application/ports'
+import { createIntakeUseCases } from '../application/intake-use-cases'
+import type { ClientRepository, IntakeQueue, IntakeSubmitter } from '../application/ports'
 import type { ClientsServices } from '../application/services'
 import type { Client, ClientContact, ClientDetail, ClientDraft, ContactDraft } from '../domain/client'
+import type { ContactRequestDraft } from '../domain/contact-request'
+import { EMPTY_INTAKE_DRAFT, type Intake, type IntakeDraft } from '../domain/intake'
 import { appError, err, ok, okVoid, type Result } from '@/shared/kernel/result'
 
 export const client = (overrides: Partial<Client> = {}): Client => ({
@@ -17,6 +20,14 @@ export const client = (overrides: Partial<Client> = {}): Client => ({
   stage: 'ativo',
   city: '',
   state: '',
+  street: '',
+  streetNumber: '',
+  complement: '',
+  district: '',
+  zip: '',
+  repName: '',
+  repDocument: '',
+  repRole: '',
   notes: '',
   archived: false,
   createdAt: '2026-12-01T10:00:00Z',
@@ -95,8 +106,76 @@ export class InMemoryClientRepository implements ClientRepository {
   }
 }
 
-export function createFakeClients(clients?: Client[], contacts?: ClientContact[]) {
+export const intake = (overrides: Partial<Intake> = {}): Intake => ({
+  ...EMPTY_INTAKE_DRAFT,
+  id: 'intake-1',
+  source: 'ficha',
+  interest: '',
+  status: 'pendente',
+  name: 'Marketing Exemplo Ltda',
+  document: '11222333000181',
+  email: 'contato@exemplo.com',
+  repName: 'Maria Exemplo',
+  repDocument: '52998224725',
+  submittedAt: '2026-12-02T09:00:00Z',
+  clientId: null,
+  discardReason: '',
+  ...overrides,
+})
+
+/** Fila e envio público em memória. `submitted` guarda o que chegou (com o campo-armadilha). */
+export class InMemoryIntake implements IntakeSubmitter, IntakeQueue {
+  intakes: Intake[]
+  readonly submitted: { draft: IntakeDraft; honeypot: string }[] = []
+  readonly contacts: { draft: ContactRequestDraft; honeypot: string }[] = []
+  readonly calls: string[] = []
+  fail = false
+
+  constructor(intakes: Intake[] = []) {
+    this.intakes = intakes
+  }
+
+  async submit(draft: IntakeDraft, honeypot: string): Promise<Result<void>> {
+    if (this.fail) return err(appError('rule-violation', 'Muitos envios no momento.'))
+    this.submitted.push({ draft, honeypot })
+    return okVoid
+  }
+
+  async submitContact(draft: ContactRequestDraft, honeypot: string): Promise<Result<void>> {
+    if (this.fail) return err(appError('rule-violation', 'Muitos envios no momento.'))
+    this.contacts.push({ draft, honeypot })
+    return okVoid
+  }
+
+  async list() {
+    return ok(this.intakes)
+  }
+
+  async convert(id: string): Promise<Result<string>> {
+    this.calls.push(`convert:${id}`)
+    if (this.fail) return failure()
+    this.intakes = this.intakes.map((i) =>
+      i.id === id ? { ...i, status: 'convertida', clientId: 'client-from-intake' } : i,
+    )
+    return ok('client-from-intake')
+  }
+
+  async discard(id: string, reason: string): Promise<Result<void>> {
+    this.calls.push(`discard:${id}:${reason}`)
+    if (this.fail) return failure()
+    this.intakes = this.intakes.map((i) =>
+      i.id === id ? { ...i, status: 'descartada', discardReason: reason } : i,
+    )
+    return okVoid
+  }
+}
+
+export function createFakeClients(clients?: Client[], contacts?: ClientContact[], intakes?: Intake[]) {
   const repository = new InMemoryClientRepository(clients, contacts)
-  const services: ClientsServices = { clients: createClientUseCases({ clients: repository }) }
-  return { services, clients: repository }
+  const queue = new InMemoryIntake(intakes)
+  const services: ClientsServices = {
+    clients: createClientUseCases({ clients: repository }),
+    intake: createIntakeUseCases({ submitter: queue, queue }),
+  }
+  return { services, clients: repository, intake: queue }
 }

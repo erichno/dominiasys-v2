@@ -1,19 +1,11 @@
 /**
- * Dados de onde o contrato nasce. São "retratos" entregues pelo banco (funções `contract_source` e
- * `contract_client`): o contrato guarda o texto já preenchido e não depende mais da proposta depois.
+ * Dados de onde o contrato nasce. São "retratos" entregues pelo banco (funções `contract_source`,
+ * `contract_client` e `company_for_documents`): o contrato guarda o texto já preenchido e não depende mais da
+ * proposta depois. Cliente e empresa são os retratos compartilhados do kernel.
  */
-export interface ClientSnapshot {
-  readonly id: string
-  readonly name: string
-  readonly kind: 'empresa' | 'pessoa'
-  /** Só dígitos (CNPJ ou CPF), ou vazio. */
-  readonly document: string
-  readonly email: string
-  readonly phone: string
-  readonly city: string
-  readonly state: string
-  readonly contact: { name: string; role: string; email: string; phone: string } | null
-}
+import type { ClientSnapshot } from '@/shared/kernel/party-values'
+
+export type { ClientSnapshot }
 
 export interface SourceItem {
   readonly line: string
@@ -33,6 +25,7 @@ export interface ProposalSnapshot {
   readonly paymentTerms: string
   readonly validUntil: string
   readonly discountCents: number
+  /** Itens que valem: com planos alternativos, só o plano escolhido (o banco já filtra). */
   readonly items: readonly SourceItem[]
   readonly client: ClientSnapshot
 }

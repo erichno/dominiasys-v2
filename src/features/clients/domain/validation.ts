@@ -1,35 +1,6 @@
 import { CLIENT_KINDS, CLIENT_STAGES, type ClientDraft, type ContactDraft } from './client'
-import { isValidCnpj, isValidCpf, onlyDigits } from './document'
+import { parseCpf, parseDocument, parseEmail, parseState, parseZip, text } from '@/shared/kernel/fields'
 import { appError, err, ok, type Result } from '@/shared/kernel/result'
-
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
-const STATES = new Set(
-  'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' '),
-)
-
-const capitalize = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
-
-function text(value: string, label: string, max: number, required = false): Result<string> {
-  const trimmed = value.trim()
-  if (required && trimmed === '') return err(appError('required', `Informe ${label}.`))
-  if (trimmed.length > max)
-    return err(appError('too-long', `${capitalize(label)} aceita até ${max} caracteres.`))
-  return ok(trimmed)
-}
-
-function parseEmail(value: string): Result<string> {
-  const trimmed = value.trim().toLowerCase()
-  if (trimmed !== '' && !EMAIL.test(trimmed)) return err(appError('email-invalid', 'E-mail inválido.'))
-  return ok(trimmed)
-}
-
-function parseDocument(value: string): Result<string> {
-  const digits = onlyDigits(value)
-  if (digits === '') return ok('')
-  if (digits.length === 11 && isValidCpf(digits)) return ok(digits)
-  if (digits.length === 14 && isValidCnpj(digits)) return ok(digits)
-  return err(appError('document-invalid', 'CPF ou CNPJ inválido. Confira os números.'))
-}
 
 /** Aceita "acme.com" e completa com https://. Só http(s) é permitido. */
 function parseWebsite(value: string): Result<string> {
@@ -39,12 +10,6 @@ function parseWebsite(value: string): Result<string> {
   return /^https?:\/\/[^\s]+$/i.test(url)
     ? ok(url)
     : err(appError('website-invalid', 'O site precisa começar com http:// ou https://.'))
-}
-
-function parseState(value: string): Result<string> {
-  const upper = value.trim().toUpperCase()
-  if (upper !== '' && !STATES.has(upper)) return err(appError('state-invalid', 'UF inválida (ex.: SP).'))
-  return ok(upper)
 }
 
 /** Valida e normaliza o formulário do cliente (devolve o primeiro problema encontrado). */
@@ -65,6 +30,22 @@ export function parseClientDraft(draft: ClientDraft): Result<ClientDraft> {
   if (!city.ok) return city
   const uf = parseState(draft.state)
   if (!uf.ok) return uf
+  const street = text(draft.street, 'o logradouro', 120)
+  if (!street.ok) return street
+  const streetNumber = text(draft.streetNumber, 'o número', 20)
+  if (!streetNumber.ok) return streetNumber
+  const complement = text(draft.complement, 'o complemento', 80)
+  if (!complement.ok) return complement
+  const district = text(draft.district, 'o bairro', 80)
+  if (!district.ok) return district
+  const zip = parseZip(draft.zip)
+  if (!zip.ok) return zip
+  const repName = text(draft.repName, 'o nome do representante', 120)
+  if (!repName.ok) return repName
+  const repDocument = parseCpf(draft.repDocument, 'CPF do representante')
+  if (!repDocument.ok) return repDocument
+  const repRole = text(draft.repRole, 'o cargo do representante', 80)
+  if (!repRole.ok) return repRole
   const notes = text(draft.notes, 'as observações', 5000)
   if (!notes.ok) return notes
   if (!CLIENT_KINDS.includes(draft.kind)) return err(appError('kind-invalid', 'Tipo de cliente inválido.'))
@@ -80,6 +61,14 @@ export function parseClientDraft(draft: ClientDraft): Result<ClientDraft> {
     stage: draft.stage,
     city: city.value,
     state: uf.value,
+    street: street.value,
+    streetNumber: streetNumber.value,
+    complement: complement.value,
+    district: district.value,
+    zip: zip.value,
+    repName: repName.value,
+    repDocument: repDocument.value,
+    repRole: repRole.value,
     notes: notes.value,
   })
 }

@@ -1,5 +1,5 @@
 import type { Client, ClientStage } from './client'
-import { onlyDigits } from './document'
+import { onlyDigits } from '@/shared/kernel/document'
 
 export interface ClientFilter {
   readonly query: string

@@ -1,30 +1,19 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { businessLines, callToAction, experience, hero, purpose, type ContentCard } from '../domain/content'
+import { contact, contactActionLabel, founder, hero, services } from '../domain/content'
+import { ContactRequestForm, type ContactInterest } from '@/features/clients'
 import { BrandLogo, buttonClassName, Card } from '@/shared/ui'
 
 const CURRENT_YEAR = new Date().getFullYear()
 
-function CardGrid({ cards, stacked = false }: { cards: readonly ContentCard[]; stacked?: boolean }) {
-  return (
-    <ul className={stacked ? 'landing__cards landing__cards--stacked' : 'landing__cards'}>
-      {cards.map((card) => (
-        <li key={card.title}>
-          <Card className="landing__card">
-            <h3>{card.title}</h3>
-            <p>{card.text}</p>
-          </Card>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 interface LandingPageProps {
-  /** Canal de contato (mailto:, https://wa.me/…). Sem valor, a chamada final aparece sem botão. */
+  /** Canal direto de contato (mailto:, https://wa.me/…). Opcional: o formulário sempre está disponível. */
   contactUrl: string | null
 }
 
 export function LandingPage({ contactUrl }: LandingPageProps) {
+  const [interest, setInterest] = useState<ContactInterest | ''>('')
+
   return (
     <div className="landing">
       <header className="landing__header">
@@ -32,22 +21,24 @@ export function LandingPage({ contactUrl }: LandingPageProps) {
           <BrandLogo size={38} />
         </Link>
         <nav aria-label="Seções" className="landing__nav">
-          {businessLines.map((line) => (
-            <a key={line.id} href={`#${line.id}`}>
-              {line.name.replace('Domínia ', '')}
-            </a>
-          ))}
-          <a href="#experiencia">Experiência</a>
+          <a href="#servicos">O que fazemos</a>
+          <a href="#quem-somos">Quem somos</a>
+          <a href="#contato">Contato</a>
         </nav>
-        <Link to="/login" className={buttonClassName('secondary', 'sm')}>
-          Entrar
-        </Link>
+        <div className="landing__header-actions">
+          <Link to="/login" className="landing__login">
+            Entrar
+          </Link>
+          <a href="#contato" className={buttonClassName('primary', 'sm')}>
+            Fale conosco
+          </a>
+        </div>
       </header>
 
       <main>
         <section className="landing__hero" aria-labelledby="hero-title">
           <div className="landing__container">
-            <p className="landing__eyebrow">Portfólio comercial</p>
+            <p className="landing__eyebrow">{hero.eyebrow}</p>
             <h1 id="hero-title">
               Inteligência que <span className="landing__accent">transforma.</span>
               <br />
@@ -55,68 +46,81 @@ export function LandingPage({ contactUrl }: LandingPageProps) {
             </h1>
             <p className="landing__hero-lead">{hero.subtitle}</p>
             <div className="landing__hero-actions">
+              <a href="#contato" className={buttonClassName('primary')}>
+                {hero.primaryAction}
+              </a>
+              <a href="#servicos" className={buttonClassName('secondary')}>
+                {hero.secondaryAction}
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <section id="servicos" className="landing__section" aria-labelledby="services-title">
+          <div className="landing__container">
+            <p className="landing__eyebrow">{services.eyebrow}</p>
+            <h2 id="services-title">{services.title}</h2>
+            <p className="landing__lead">{services.lead}</p>
+            <ul className="landing__services">
+              {services.items.map((service) => (
+                <li key={service.id}>
+                  <Card className="landing__service">
+                    <p className="landing__need">{service.need}</p>
+                    <h3>{service.headline}</h3>
+                    <p className="landing__service-name">{service.name}</p>
+                    <p>{service.text}</p>
+                    <ul className="landing__points">
+                      {service.points.map((point) => (
+                        <li key={point}>{point}</li>
+                      ))}
+                    </ul>
+                    <a
+                      href="#contato"
+                      className={buttonClassName('secondary', 'sm', 'landing__service-action')}
+                      onClick={() => setInterest(service.interest)}
+                    >
+                      Falar sobre {service.name.replace('Domínia ', '')}
+                    </a>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section id="quem-somos" className="landing__section" aria-labelledby="founder-title">
+          <div className="landing__container landing__founder">
+            <div>
+              <p className="landing__eyebrow">{founder.eyebrow}</p>
+              <h2 id="founder-title">{founder.title}</h2>
+              <p className="landing__lead">{founder.text}</p>
+            </div>
+            <div className="landing__companies">
+              <p>{founder.companiesLabel}</p>
+              <ul>
+                {founder.companies.map((company) => (
+                  <li key={company}>{company}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section id="contato" className="landing__section landing__contact" aria-labelledby="contact-title">
+          <div className="landing__container landing__contact-grid">
+            <div>
+              <p className="landing__eyebrow">{contact.eyebrow}</p>
+              <h2 id="contact-title">{contact.title}</h2>
+              <p className="landing__lead">{contact.lead}</p>
               {contactUrl && (
-                <a href={contactUrl} className={buttonClassName('primary')}>
-                  Converse com a Domínia
+                <a href={contactUrl} className={buttonClassName('secondary', 'md', 'landing__channel')}>
+                  {contactActionLabel(contactUrl)}
                 </a>
               )}
-              <a href="#desafio" className={buttonClassName('secondary')}>
-                Conheça nossos caminhos
-              </a>
             </div>
-          </div>
-        </section>
-
-        <section id="desafio" className="landing__section" aria-labelledby="purpose-title">
-          <div className="landing__container">
-            <p className="landing__eyebrow">{purpose.eyebrow}</p>
-            <h2 id="purpose-title">{purpose.title}</h2>
-            <p className="landing__lead">{purpose.lead}</p>
-            <CardGrid cards={purpose.cards} />
-          </div>
-        </section>
-
-        {businessLines.map((line) => (
-          <section
-            key={line.id}
-            id={line.id}
-            className="landing__section landing__line"
-            aria-labelledby={`${line.id}-title`}
-          >
-            <div className="landing__container landing__line-grid">
-              <div className="landing__line-intro">
-                <p className="landing__eyebrow">
-                  {line.index} / {line.name}
-                </p>
-                <h2 id={`${line.id}-title`}>{line.headline}</h2>
-                <p className="landing__lead">{line.lead}</p>
-              </div>
-              <CardGrid cards={line.cards} stacked />
-            </div>
-          </section>
-        ))}
-
-        <section id="experiencia" className="landing__section" aria-labelledby="experience-title">
-          <div className="landing__container">
-            <p className="landing__eyebrow">{experience.eyebrow}</p>
-            <h2 id="experience-title">{experience.title}</h2>
-            <p className="landing__lead">{experience.lead}</p>
-            <CardGrid cards={experience.cards} />
-          </div>
-        </section>
-
-        <section id="contato" className="landing__section" aria-labelledby="cta-title">
-          <div className="landing__container landing__cta">
-            <p className="landing__eyebrow">{callToAction.eyebrow}</p>
-            <h2 id="cta-title">{callToAction.title}</h2>
-            <p className="landing__lead">{callToAction.lead}</p>
-            {contactUrl ? (
-              <a href={contactUrl} className={buttonClassName('primary')}>
-                {callToAction.action}
-              </a>
-            ) : (
-              <p className="landing__cta-text">{callToAction.action}</p>
-            )}
+            <Card className="landing__form">
+              <ContactRequestForm interest={interest} onInterestChange={setInterest} />
+            </Card>
           </div>
         </section>
       </main>
@@ -126,7 +130,8 @@ export function LandingPage({ contactUrl }: LandingPageProps) {
           <BrandLogo size={30} />
           <p>Inteligência que transforma. Resultados que dominam.</p>
           <p>
-            © {CURRENT_YEAR} Domínia · <Link to="/login">Área da equipe</Link>
+            © {CURRENT_YEAR} Domínia · <a href="#contato">Contato</a> ·{' '}
+            <Link to="/login">Área da equipe</Link>
           </p>
         </div>
       </footer>

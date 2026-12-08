@@ -86,3 +86,50 @@ describe('itemFromInput', () => {
     ).toMatchObject({ ok: false })
   })
 })
+
+describe('plano alternativo e texto da proposta', () => {
+  it('guarda a marca de plano alternativo e o texto', () => {
+    const result = parseProposalDraft({
+      ...draft,
+      body: '  # Condições  ',
+      items: [item({ alternative: true })],
+    })
+    expect(result).toMatchObject({ ok: true, value: { body: '# Condições', items: [{ alternative: true }] } })
+  })
+
+  it('o desconto é limitado ao valor dos itens fixos (planos não contam)', () => {
+    const result = parseProposalDraft({
+      ...draft,
+      discountCents: 100,
+      items: [item({ billing: 'mensal', unitCents: 90000, alternative: true })],
+    })
+    expect(result).toMatchObject({ ok: false, error: { code: 'discount-too-big' } })
+  })
+
+  it('texto acima do limite é recusado', () => {
+    expect(parseProposalDraft({ ...draft, body: 'a'.repeat(100001) })).toMatchObject({ ok: false })
+  })
+
+  it('campo a preencher no texto bloqueia o envio', () => {
+    expect(checkSendable({ ...draft, body: 'Hora: [preencher: Valor da hora adicional]' })).toMatchObject({
+      ok: false,
+      error: { code: 'pending-fields' },
+    })
+    expect(checkSendable({ ...draft, summary: 'Cliente [preencher: Nome]' })).toMatchObject({ ok: false })
+    expect(checkSendable({ ...draft, body: 'Tudo certo.' })).toMatchObject({ ok: true })
+  })
+
+  it('lê o plano alternativo digitado no editor', () => {
+    expect(
+      itemFromInput({
+        line: 'solutions',
+        billing: 'mensal',
+        title: 'Plano',
+        description: '',
+        quantity: '1',
+        unitPrice: '600,00',
+        alternative: true,
+      }),
+    ).toMatchObject({ ok: true, value: { alternative: true, unitCents: 60000 } })
+  })
+})

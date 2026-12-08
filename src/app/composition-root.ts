@@ -7,12 +7,18 @@ import type { BoardsServices } from '@/features/boards'
 import { createSupabaseBoards } from '@/features/boards/infrastructure'
 import type { ClientsServices } from '@/features/clients'
 import { createSupabaseClients } from '@/features/clients/infrastructure'
+import type { CompanyServices } from '@/features/company'
+import { createSupabaseCompany } from '@/features/company/infrastructure'
 import type { ContractsServices } from '@/features/contracts'
 import { createSupabaseContracts } from '@/features/contracts/infrastructure'
 import type { FinanceApi } from '@/features/finance'
 import { createSupabaseFinance } from '@/features/finance/infrastructure'
+import type { NotificationsServices } from '@/features/notifications'
+import { createSupabaseNotifications } from '@/features/notifications/infrastructure'
 import type { ProposalsServices } from '@/features/proposals'
 import { createSupabaseProposals } from '@/features/proposals/infrastructure'
+import type { TemplateAssistantServices } from '@/features/template-assistant'
+import { createSupabaseTemplateAssistant } from '@/features/template-assistant/infrastructure'
 import { createSupabaseClient } from '@/shared/infrastructure/supabase-client'
 
 export interface AppServices {
@@ -22,6 +28,9 @@ export interface AppServices {
   readonly clients: ClientsServices
   readonly proposals: ProposalsServices
   readonly contracts: ContractsServices
+  readonly company: CompanyServices
+  readonly templateAssistant: TemplateAssistantServices
+  readonly notifications: NotificationsServices
   readonly finance: FinanceApi
 }
 
@@ -38,6 +47,9 @@ export function composeServices(config: AppConfig, appOrigin: string): AppServic
     clients: createSupabaseClients(client),
     proposals: createSupabaseProposals(client),
     contracts: createSupabaseContracts(client),
+    company: createSupabaseCompany(client),
+    templateAssistant: createSupabaseTemplateAssistant(client),
+    notifications: createSupabaseNotifications(client),
     finance: createSupabaseFinance(client, async (file, maxSide) => {
       const image = await prepareImageForAi(file, { maxSide })
       if (!image.ok) throw new Error(image.error.message)

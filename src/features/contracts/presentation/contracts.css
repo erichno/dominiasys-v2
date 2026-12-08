@@ -16,6 +16,7 @@
   font: 600 0.8rem/1.2 var(--font-display);
   color: var(--text-muted);
 }
+/* Editor do texto do contrato (rascunho): fonte monoespaçada. O campo de modelos tem a sua, em .ds-tagarea. */
 .ct-body {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.88rem;
@@ -35,85 +36,55 @@
   justify-content: space-between;
   gap: 0.75rem;
 }
-.ct-variables {
-  display: grid;
-  gap: 0.6rem;
-}
-.ct-variables__group {
-  display: grid;
-  gap: 0.3rem;
-  font-size: 0.85rem;
-}
-.ct-variables__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-.ct-chip {
-  padding: 0.25rem 0.65rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-800);
-  color: var(--text-strong);
-  font: 500 0.8rem/1.4 var(--font-body);
-  cursor: pointer;
-}
-.ct-chip:hover {
-  border-color: var(--color-celeste);
-}
-.ct-chip:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
 
 /* Documento --------------------------------------------------------------------------------- */
 .ct-doc h1 {
   font-size: 1.5rem;
 }
-.ct-doc h2 {
-  margin: 1.5rem 0 0.4rem;
-  font-size: 1.05rem;
-}
-.ct-doc p,
-.ct-doc ul {
-  margin: 0 0 0.75rem;
-}
 .ct-doc__head {
   padding-bottom: 1rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 1rem;
   border-bottom: 2px solid var(--color-royal);
 }
-.ct-doc__text {
-  white-space: pre-line;
-}
-.ct-pending {
-  padding: 0 0.2rem;
-  border-radius: 3px;
-  background: #fef3c7;
-  color: #92400e;
-}
-.ct-doc__signatures {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: 2.5rem;
-  margin-top: 3rem;
+.ct-doc__stamp {
+  margin: 2rem 0 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #d1d5db;
+  border-radius: var(--radius-sm);
   break-inside: avoid;
 }
-.ct-doc__line {
-  display: block;
-  border-bottom: 1px solid #111827;
-  height: 2.5rem;
+
+/* Novo contrato: marcos, parcelas e parâmetros ------------------------------------------------ */
+.ct-subtitle {
+  margin: 0.5rem 0 0;
+  font-size: 1rem;
 }
-.ct-doc__signatures p {
-  margin: 0.4rem 0 0;
-  text-align: center;
+.ct-milestones {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-@media print {
-  .ct-pending {
-    background: none;
-    color: inherit;
-  }
-  .ct-doc h2 {
-    break-after: avoid;
-  }
+.ct-milestone {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.ct-milestone__head {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+.ct-milestone__head > :first-child {
+  flex: 1;
+}
+.ct-schedule {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
 }

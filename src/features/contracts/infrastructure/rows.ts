@@ -7,7 +7,8 @@ import {
   type ContractTemplate,
   type ContractTemplateDraft,
 } from '../domain/contract'
-import type { ClientSnapshot, ProposalOption, ProposalSnapshot, SourceItem } from '../domain/source'
+import type { ProposalOption, ProposalSnapshot, SourceItem } from '../domain/source'
+import { clientFromJson } from '@/shared/kernel/party-values'
 import type { NewContract } from '../application/ports'
 
 // Linhas como o banco as devolve (snake_case) e a conversão para o modelo do domínio.
@@ -120,18 +121,6 @@ export interface ProposalOptionRow {
   decided_at: string | null
 }
 
-interface ClientSnapshotJson {
-  id: string
-  name: string
-  kind: string
-  document: string | null
-  email: string | null
-  phone: string | null
-  city: string
-  state: string
-  contact: { name: string; role: string; email: string | null; phone: string | null } | null
-}
-
 export interface ProposalSourceJson {
   proposal: {
     id: string
@@ -151,7 +140,7 @@ export interface ProposalSourceJson {
     quantity: number | string
     unit_cents: number
   }[]
-  client: ClientSnapshotJson
+  client: Record<string, unknown>
 }
 
 export const toClientOption = (row: ClientOptionRow): ClientOption => ({
@@ -167,25 +156,6 @@ export const toProposalOption = (row: ProposalOptionRow): ProposalOption => ({
   clientId: row.client_id,
   clientName: row.client_name,
   decidedAt: row.decided_at,
-})
-
-export const toClientSnapshot = (json: ClientSnapshotJson): ClientSnapshot => ({
-  id: json.id,
-  name: json.name,
-  kind: json.kind === 'pessoa' ? 'pessoa' : 'empresa',
-  document: json.document ?? '',
-  email: json.email ?? '',
-  phone: json.phone ?? '',
-  city: json.city,
-  state: json.state,
-  contact: json.contact
-    ? {
-        name: json.contact.name,
-        role: json.contact.role,
-        email: json.contact.email ?? '',
-        phone: json.contact.phone ?? '',
-      }
-    : null,
 })
 
 export const toProposalSnapshot = (json: ProposalSourceJson): ProposalSnapshot => ({
@@ -205,7 +175,5 @@ export const toProposalSnapshot = (json: ProposalSourceJson): ProposalSnapshot =
     quantity: Number(item.quantity),
     unitCents: item.unit_cents,
   })),
-  client: toClientSnapshot(json.client),
+  client: clientFromJson(json.client),
 })
-
-export type { ClientSnapshotJson }

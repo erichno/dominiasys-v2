@@ -241,6 +241,124 @@ input[type='radio'] {
   resize: vertical;
 }
 
+/* Texto de modelo com as marcações em evidência ------------------------------------------- */
+.ds-tagarea {
+  position: relative;
+  border: 1px solid var(--surface-500);
+  border-radius: var(--radius-sm);
+  background: var(--surface-800);
+  font:
+    400 max(0.9rem, 16px) / 1.55 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  transition: border-color var(--duration-micro) var(--ease-brand);
+}
+.ds-tagarea:hover {
+  border-color: var(--color-prata);
+}
+.ds-tagarea:focus-within {
+  border-color: var(--color-celeste);
+}
+.ds-tagarea__mirror,
+.ds-tagarea__input {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border: 0;
+  font: inherit;
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  tab-size: 4;
+}
+.ds-tagarea__mirror {
+  min-height: calc(var(--tagarea-rows, 12) * 1.55em + 1.2rem);
+  color: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+.ds-tagarea__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: var(--text-strong);
+  caret-color: var(--color-celeste);
+}
+.ds-tagarea__input:focus-visible {
+  outline: none;
+}
+.ds-tag {
+  color: inherit;
+  background: transparent;
+  border-radius: 3px;
+}
+.ds-tagarea--on .ds-tag--variavel,
+.ds-taglegend .ds-tag--variavel {
+  background: rgba(16, 185, 129, 0.3);
+}
+.ds-tagarea--on .ds-tag--parametro,
+.ds-taglegend .ds-tag--parametro {
+  background: rgba(56, 189, 248, 0.3);
+}
+.ds-tagarea--on .ds-tag--pendente,
+.ds-taglegend .ds-tag--pendente {
+  background: rgba(245, 158, 11, 0.38);
+}
+.ds-tagarea--on .ds-tag--desconhecida,
+.ds-taglegend .ds-tag--desconhecida {
+  background: rgba(239, 68, 68, 0.38);
+  text-decoration: underline wavy #ef4444;
+  text-underline-offset: 3px;
+}
+.ds-taglegend {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-700);
+  font-size: 0.85rem;
+}
+.ds-taglegend .ds-tag {
+  padding: 0.05rem 0.4rem;
+  color: var(--text-strong);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+}
+.ds-taglegend__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  align-items: center;
+}
+.ds-taglegend__list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 14rem;
+  overflow: auto;
+}
+.ds-taglegend__list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.7rem;
+  align-items: baseline;
+}
+.ds-taglegend__list span {
+  color: var(--text-muted);
+}
+.ds-taglegend__list small {
+  color: var(--text-muted);
+}
+
 /* Alertas, selos, cartões --------------------------------------------------------------- */
 .ds-alert {
   padding: 0.75rem 1rem;
@@ -618,13 +736,66 @@ input[type='radio'] {
   font-size: 0.9rem;
 }
 
+/* Texto de modelos (RichText) */
+.ds-rich {
+  display: grid;
+  gap: 0.75rem;
+}
+.ds-rich > * {
+  margin: 0;
+}
+.ds-rich__heading {
+  margin-top: 1rem;
+  font-size: 1.15rem;
+  break-after: avoid;
+}
+.ds-rich__heading--numbered {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.ds-rich__number {
+  color: var(--color-royal);
+  font-size: 0.85em;
+  letter-spacing: 0.08em;
+}
+.ds-rich__text {
+  overflow-wrap: anywhere;
+  orphans: 3;
+  widows: 3;
+}
+.ds-rich__list {
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.25rem;
+}
+.ds-rich__break {
+  width: 100%;
+  border: 0;
+  border-top: 1px dashed #d1d5db;
+  margin: 1rem 0;
+}
+.ds-pending {
+  background: #fde68a;
+  color: #78350f;
+  padding: 0 0.2em;
+  border-radius: 3px;
+}
+
 @media print {
   html,
   body {
     background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   .ds-no-print {
     display: none !important;
+  }
+  .ds-rich__break {
+    border: 0;
+    margin: 0;
+    break-after: page;
   }
   .ds-paper {
     max-width: none;

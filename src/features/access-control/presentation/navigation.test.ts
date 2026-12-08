@@ -22,3 +22,25 @@ describe('resolvePostLoginPath', () => {
     expect(resolvePostLoginPath(from)).toBe('/painel')
   })
 })
+
+describe('resolvePostLoginPath — convidado', () => {
+  it('o convidado volta para o quadro que abriu, dentro da área dele', () => {
+    expect(resolvePostLoginPath('/quadros/abc', true)).toBe('/quadros/abc')
+    expect(resolvePostLoginPath('/quadros', true)).toBe('/quadros')
+  })
+
+  it.each([
+    undefined,
+    '/painel/quadros',
+    'https://evil.com',
+    '//evil.com',
+    '/quadros//evil.com',
+    '/quadrosx',
+  ])('não aceita %j e cai nos quadros dele', (from) => {
+    expect(resolvePostLoginPath(from, true)).toBe('/quadros')
+  })
+
+  it('a equipe não é levada para a área do convidado', () => {
+    expect(resolvePostLoginPath('/quadros/abc')).toBe('/painel')
+  })
+})

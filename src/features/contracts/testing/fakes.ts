@@ -17,6 +17,7 @@ import type {
   ContractTemplateDraft,
 } from '../domain/contract'
 import type { ClientSnapshot, ProposalOption, ProposalSnapshot } from '../domain/source'
+import type { CompanySnapshot } from '@/shared/kernel/party-values'
 import { appError, err, ok, okVoid, type Result } from '@/shared/kernel/result'
 
 export const contract = (overrides: Partial<Contract> = {}): Contract => ({
@@ -64,9 +65,38 @@ export const clientSnapshot = (overrides: Partial<ClientSnapshot> = {}): ClientS
   document: '11222333000181',
   email: 'contato@acme.com',
   phone: '',
+  street: 'Rua das Flores',
+  streetNumber: '249',
+  complement: '',
+  district: 'Centro',
+  zip: '80010000',
   city: 'Curitiba',
   state: 'PR',
+  repName: 'Maria Exemplo',
+  repDocument: '52998224725',
+  repRole: 'Sócia-administradora',
   contact: { name: 'Ana Souza', role: 'CTO', email: 'ana@acme.com', phone: '' },
+  ...overrides,
+})
+
+export const companySnapshot = (overrides: Partial<CompanySnapshot> = {}): CompanySnapshot => ({
+  legalName: 'Domínia Teste Ltda',
+  document: '11222333000181',
+  street: 'Rua Modelo',
+  streetNumber: '51',
+  complement: 'Sala 104',
+  district: 'Centro',
+  zip: '12246875',
+  city: 'São José dos Campos',
+  state: 'SP',
+  phone: '(12) 3000-0000',
+  email: 'contato@dominia.test',
+  repName: 'Fulano de Tal',
+  repDocument: '52998224725',
+  repRole: 'Sócio-administrador',
+  pixKey: '11222333000181',
+  bank: 'Banco Teste',
+  beneficiary: 'Domínia Teste Ltda',
   ...overrides,
 })
 
@@ -207,13 +237,20 @@ export class InMemoryTemplateRepository implements TemplateRepository {
 export class InMemoryContractSources implements ContractSources {
   clients: ClientOption[]
   proposals: ProposalSnapshot[]
+  companyProfile: CompanySnapshot
 
   constructor(
     clients: ClientOption[] = [clientOption()],
     proposals: ProposalSnapshot[] = [proposalSnapshot()],
+    companyProfile: CompanySnapshot = companySnapshot(),
   ) {
     this.clients = clients
     this.proposals = proposals
+    this.companyProfile = companyProfile
+  }
+
+  async company() {
+    return ok(this.companyProfile)
   }
 
   async clientOptions() {
@@ -253,11 +290,12 @@ export function createFakeContracts(
     templates?: ContractTemplate[]
     clients?: ClientOption[]
     proposals?: ProposalSnapshot[]
+    company?: CompanySnapshot
   } = {},
 ) {
   const contracts = new InMemoryContractRepository(options.contracts)
   const templates = new InMemoryTemplateRepository(options.templates)
-  const sources = new InMemoryContractSources(options.clients, options.proposals)
+  const sources = new InMemoryContractSources(options.clients, options.proposals, options.company)
   const services: ContractsServices = {
     contracts: createContractUseCases({ contracts, templates, sources, today: () => '2026-12-04' }),
     templates: createTemplateUseCases({ templates }),

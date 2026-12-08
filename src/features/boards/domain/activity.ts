@@ -36,6 +36,10 @@ export function describeActivity(activity: CardActivity): string {
       return `atribuiu o card a ${newValue ?? 'alguém'}`
     case 'assignee_removed':
       return `tirou ${newValue ?? 'alguém'} dos responsáveis`
+    case 'attachment_added':
+      return `anexou “${newValue ?? 'um arquivo'}”`
+    case 'attachment_removed':
+      return `removeu o anexo “${newValue ?? 'um arquivo'}”`
     default:
       return action
   }

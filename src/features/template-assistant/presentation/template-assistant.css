@@ -1,0 +1,76 @@
+.ta-import {
+  display: grid;
+  gap: 0.9rem;
+}
+.ta-import h3,
+.ta-import h4 {
+  margin: 0;
+}
+.ta-import__file {
+  display: grid;
+  gap: 0.4rem;
+}
+.ta-import__file input[type='file'] {
+  max-width: 100%;
+  color: var(--text-muted);
+  font: inherit;
+}
+.ta-result {
+  display: grid;
+  gap: 0.8rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+}
+.ta-result__list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+}
+.ta-result__list code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Editor de modelo (contratos e propostas) ------------------------------------------------------ */
+.ta-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.ta-variables {
+  display: grid;
+  gap: 0.6rem;
+}
+.ta-variables__group {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+}
+.ta-variables__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.ta-chip {
+  max-width: 100%;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-800);
+  color: var(--text-strong);
+  font: 500 0.8rem/1.4 var(--font-body);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.ta-chip:hover {
+  border-color: var(--color-celeste);
+}
+.ta-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.ta-starters {
+  display: grid;
+  gap: 0.5rem;
+}

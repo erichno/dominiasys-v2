@@ -9,6 +9,7 @@ export interface CardDisplay {
   readonly labels: readonly BoardLabel[]
   readonly cardLabels: Readonly<Record<string, readonly string[]>>
   readonly cardAssignees: Readonly<Record<string, readonly string[]>>
+  readonly cardAttachments: Readonly<Record<string, number>>
   readonly people: readonly Person[]
   readonly childCounts: Readonly<Record<string, number>>
   readonly showLabelText: boolean
@@ -22,6 +23,7 @@ export function CardFace({ card, display }: { card: Card; display: CardDisplay }
     (id) => display.people.find((p) => p.id === id) ?? [],
   )
   const children = display.childCounts[card.id]
+  const attachments = display.cardAttachments[card.id] ?? 0
 
   return (
     <>
@@ -50,6 +52,15 @@ export function CardFace({ card, display }: { card: Card; display: CardDisplay }
         )}
         {!!children && (
           <span className="bd-card__tag">{children === 1 ? '1 card filho' : `${children} cards filhos`}</span>
+        )}
+        {attachments > 0 && (
+          <span className="bd-card__clip" title={attachments === 1 ? '1 anexo' : `${attachments} anexos`}>
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">
+              <path d="M21.4 11.1 12.3 20.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" />
+            </svg>
+            {attachments}
+            <span className="sr-only">{attachments === 1 ? ' anexo' : ' anexos'}</span>
+          </span>
         )}
         {card.dueDate && (
           <span className={isOverdue(card, display.today) ? 'bd-card__due is-overdue' : 'bd-card__due'}>

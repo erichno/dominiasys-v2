@@ -52,13 +52,26 @@ Para **produção**, defina `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` no term
 
 Menu **Trabalho → Quadros** (permissão `quadros`): quadros Kanban/Scrum com colunas editáveis, cards arrastáveis, tipos (tarefa, bug, melhoria, história com cards filhos), prioridade, prazo, vários responsáveis, rótulos, checklist, comentários e histórico, além de busca e filtros. Detalhes e decisões em [docs/arquitetura.md](docs/arquitetura.md#quadros-feature-boards).
 
+**Visão geral — Todos os cards.** Em **Quadros → Todos os cards** você vê os cards de todos os quadros juntos (colunas de mesmo nome reunidas), com filtros por quadro, responsável, tipo e rótulo e o andamento/atrasos de cada quadro. Clicar num card abre o quadro dele com o card aberto.
+
+**Compartilhar um quadro.** No quadro, **Compartilhar**: informe o e-mail (e o nome, se a pessoa ainda não tem conta) e escolha **convidar por e-mail** ou **definir uma senha** (há "Gerar senha"). A pessoa entra em `/login` e cai só nos quadros dela (`/quadros`): vê os cards em modo leitura e **comenta**; não vê nada do resto do sistema e não edita nada. Na lista "Quem tem acesso" você vê se ela já entrou, quando entrou pela primeira vez, o último acesso e quantas vezes, e pode redefinir a senha ou remover o acesso (sem nenhum quadro, o login dela é bloqueado). **Você é avisado** a cada entrada e a cada comentário dela, em **Notificações** (contador no menu). Precisa da função `board-share` publicada (`supabase functions deploy board-share`); o convite por e-mail só chega se o envio de e-mails do projeto Supabase estiver configurado — sem isso, use "definir senha" e passe o link e a senha à pessoa.
+
+**Importar lista (IA).** No quadro, **Importar lista**: cole as pendências (uma por linha, anotações de reunião, mensagens…) e escolha **Separar com IA** ou **Separar sem IA** (por linha; reconhece “Nome:”, “@nome”, prazos como 25/11 e “urgente”). Você **revisa** cada item — título, descrição, prioridade, coluna, prazo e responsáveis (reconhecidos pelos nomes das pessoas do quadro; nome ambíguo vira aviso, nunca palpite) —, desmarca ou remove o que não quiser, e só então **Criar N cards**; a criação é atômica (tudo ou nada). Pendência parecida com um card em aberto vem desmarcada, com aviso. Precisa de um modelo escolhido na Central de IA para o uso _Quadros: importar lista de pendências_ (ou no uso padrão) e da função `ai-board-import` publicada (`supabase functions deploy ai-board-import`); sem isso, “Separar sem IA” continua funcionando. Só os nomes das pessoas e os títulos dos cards em aberto vão para a IA.
+
 ## Comercial
 
-Menu **Comercial** (permissões `clientes`, `propostas` e `contratos`):
+Menu **Comercial** (permissões `clientes`, `propostas`, `contratos` e `empresa`). O fluxo é **cadastro → proposta → contrato**, e cada etapa reaproveita os dados da anterior:
 
-- **Clientes**: empresa ou pessoa (CNPJ/CPF validados), situação (lead, ativo, inativo), contatos com contato principal, busca e arquivamento.
-- **Propostas**: itens por linha de negócio (Consulting, Solutions, Academy, Products) com cobrança única, mensal ou por hora; desconto, validade e condições; rascunho → enviada → aprovada/recusada; documento imprimível (PDF).
-- **Contratos**: modelos com variáveis (há um modelo de partida), contrato gerado de uma proposta aprovada (ou avulso), campos a preencher destacados, envio, registro de assinatura e cancelamento; impressão/PDF.
+1. **Empresa** (`/painel/empresa`): os dados da Domínia (razão social, CNPJ, endereço, representante legal, PIX e banco). Entram como variáveis `{{empresa_*}}` na proposta e no contrato — nenhum dado real fica no código.
+2. **Clientes**: empresa ou pessoa (CNPJ/CPF validados), endereço, representante legal, situação, contatos, busca e arquivamento. O cadastro pode ser **direto** (equipe) ou chegar pela **ficha cadastral pública**: o link `/ficha-cadastral` (sem login) recebe os dados do cliente e cai na fila **Fichas recebidas**, onde a equipe revisa, **converte em cliente** ou descarta. A porta pública é só uma função do banco (`submit_client_intake`), com campo isca, limite de tamanho e limite global de envios; ninguém sem login lê nada.
+3. **Propostas**: itens por linha de negócio com cobrança única, mensal ou por hora; **planos alternativos** (o cliente escolhe um na aprovação); texto a partir de **modelos** (`propostas/modelos`) com variáveis e parâmetros; rascunho → enviada → aprovada/recusada; documento imprimível (PDF).
+4. **Contratos**: modelos com variáveis, contrato gerado de uma proposta aprovada (ou avulso) com **preenchimento dinâmico** — dados do cliente e da Domínia, valores por extenso, **parâmetros** (prazos, garantia, foro…), **marcos** de entrega e **parcelas** (cronograma gerado do valor total). Dado que falta vira `[preencher: …]`, destacado, e bloqueia o envio. Há dois textos de partida (desenvolvimento com anexos e manutenção); revise-os com o jurídico antes de usar. Envio, registro de assinatura, cancelamento e impressão/PDF.
+
+Sintaxe dos textos dos modelos: `# ` título, `- ` lista, `**negrito**`, `---` quebra de página, `{{variavel}}`.
+
+**Criar o modelo a partir de um PDF (IA).** Na tela de um modelo (contrato ou proposta), **Criar a partir de um PDF com IA**: envie o documento que você já usa (ou cole o texto), a IA troca o que muda de cliente para cliente pelas variáveis certas e você revisa o resultado — com a lista de trechos trocados e o que ficou para conferir — antes de **Usar este modelo no editor**. O texto do PDF é extraído no navegador (só o texto vai para a IA, não o arquivo). Precisa de um modelo escolhido na Central de IA para os usos _Contratos: criar modelo a partir de um PDF_ e _Propostas: criar modelo a partir de um PDF_ (ou no uso padrão), e da função `ai-template` publicada (`supabase functions deploy ai-template`). PDF escaneado (imagem) não tem texto: cole o texto.
+
+**Destacar marcações.** O botão **Destacar marcações** (no editor do modelo) pinta o que é variável no texto: verde = preenchida sozinha, azul = informada ao gerar o documento, amarelo = `[preencher: …]` (dado manual), vermelho = marcação que não existe (o salvamento a recusa). Mostra também a lista das marcações usadas.
 
 Decisões em [docs/arquitetura.md](docs/arquitetura.md#comercial-clientes-propostas-e-contratos-features-clients-proposals-contracts).
 
@@ -124,7 +137,7 @@ A IA passa pela Central de IA: três usos com prompt editável — `financas.cla
 3. **Authentication → Providers**: mantenha **Email habilitado** e desative **Allow new users to sign up**. ⚠️ Não desative o provedor de e-mail: isso impede o login de todos. (No `config.toml` local, `[auth.email] enable_signup` é o liga/desliga do _provedor_; o cadastro público é `[auth] enable_signup`.)
 4. **Authentication → URL Configuration**: cadastre a URL de produção (e `http://localhost:5173`) em Site URL / Redirect URLs — o convite e a recuperação de senha voltam para `/definir-senha`.
 5. Política de senha: mínimo de 10 caracteres (alinhado a `PASSWORD_MIN_LENGTH` no front e às regras da função).
-6. `supabase secrets set ALLOWED_ORIGINS=https://<dominio-de-producao>` e `supabase functions deploy users ai-settings ai-transcribe finance-ai finance-read-image`.
+6. `supabase secrets set ALLOWED_ORIGINS=https://<dominio-de-producao>` e `supabase functions deploy users ai-settings ai-transcribe ai-template ai-board-import board-share finance-ai finance-read-image`.
 7. SMTP próprio (o e-mail padrão do Supabase é limitado e só serve para testes).
 8. Crie o primeiro superadmin (acima) e **ative 2FA** quando a feature existir (ver "Próximos passos").
 
@@ -165,8 +178,8 @@ O `check:architecture` impede importar `provisional` de qualquer outro lugar, en
 
 - **2FA (TOTP) obrigatório para superadmin/admin** — o reference tem `mfa_blocked()` em `perm_level`; não foi portado aqui.
 - Tela de leitura da trilha de auditoria (os dados já são gravados).
-- Comercial: área do cliente (aprovar proposta e assinar online), assinatura eletrônica, editor rico/importação de .docx e dados da Domínia como variáveis dos modelos (ver docs/arquitetura.md).
-- Quadros: compartilhar com colaboradores externos, importar pendências em lote, visão "Todos os cards", anexos e imagem de fundo (ver docs/arquitetura.md).
+- Comercial: área do cliente (aprovar proposta e assinar online), assinatura eletrônica, editor rico/importação de .docx, cobrança/pagamentos e ficha pública com anexos (ver docs/arquitetura.md).
+- Quadros: anexos e imagem de fundo (ver docs/arquitetura.md). Compartilhamento: acesso de edição para convidados e avisos por e-mail.
 - Substituir `provisional` pelo pacote do design system e o logo pelo vetorial.
 - Canais oficiais de contato: defina `VITE_CONTACT_URL` (o portfólio marca como pendente "inserir antes da distribuição comercial").
 - O bundle inicial (~150 kB gzip) inclui o cliente Supabase mesmo na página pública; se o desempenho da landing virar prioridade, carregue `AuthProvider`/composição sob demanda nas rotas não públicas.

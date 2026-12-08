@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAccess, useAuth } from '../auth-context'
 import { MemberForm } from './MemberForm'
 import { useTeam } from './useTeam'
-import { ROLE_LABELS } from '../../domain/role'
+import { isRole, ROLE_LABELS } from '../../domain/role'
 import type { TeamMember } from '../../domain/team-member'
 import { canEditMember, canToggleActive } from '../../domain/team-rules'
 import { Alert, Badge, Button, Spinner, Table } from '@/shared/ui'
@@ -24,7 +24,8 @@ export default function UsersPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const actorRole = access.profile.role
+  // Convidado de quadro nunca chega aqui (não tem a permissão); na dúvida vale o papel de menor privilégio.
+  const actorRole = isRole(access.profile.role) ? access.profile.role : 'staff'
   const canEdit = access.policy.can('usuarios', 2)
   const featuresForMatrix = access.features.filter((f) => !f.superadminOnly)
 

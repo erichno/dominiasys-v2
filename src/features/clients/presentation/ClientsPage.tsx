@@ -11,9 +11,11 @@ import {
   type ClientDraft,
   type ClientStage,
 } from '../domain/client'
+import type { Intake } from '../domain/intake'
 import { filterClients, NO_CLIENT_FILTER, type ClientFilter } from '../domain/client-filters'
-import { formatDocument } from '../domain/document'
+import { formatDocument } from '@/shared/kernel/document'
 import { useAccess } from '@/features/access-control'
+import { ok } from '@/shared/kernel/result'
 import { useLoad } from '@/shared/kernel/use-load'
 import {
   Alert,
@@ -107,10 +109,17 @@ function ClientsTable({ clients }: { clients: readonly Client[] }) {
 }
 
 export default function ClientsPage() {
-  const { clients } = useClients()
+  const { clients, intake } = useClients()
   const { policy } = useAccess()
   const canEdit = policy.can('clientes', 2)
   const { state } = useLoad(() => clients.list(), [clients])
+  // A fila de fichas só é lida por quem edita clientes; para os demais, a contagem nem é pedida.
+  const intakes = useLoad(
+    () => (canEdit ? intake.list() : Promise.resolve(ok<Intake[]>([]))),
+    [intake, canEdit],
+  )
+  const pendingIntakes =
+    intakes.state.status === 'ready' ? intakes.state.value.filter((i) => i.status === 'pendente').length : 0
   const [creating, setCreating] = useState(false)
   const [filter, setFilter] = useState<ClientFilter>(NO_CLIENT_FILTER)
 
@@ -124,7 +133,17 @@ export default function ClientsPage() {
       <PageHeader
         title="Clientes"
         description="Empresas e pessoas atendidas pela Domínia, com seus contatos."
-        actions={canEdit && !creating && <Button onClick={() => setCreating(true)}>Novo cliente</Button>}
+        actions={
+          canEdit &&
+          !creating && (
+            <>
+              <Link className="ds-link" to="/painel/clientes/fichas">
+                Fichas e contatos{pendingIntakes > 0 ? ` (${pendingIntakes})` : ''}
+              </Link>
+              <Button onClick={() => setCreating(true)}>Novo cliente</Button>
+            </>
+          )
+        }
       />
 
       {creating && <NewClient onCancel={() => setCreating(false)} />}

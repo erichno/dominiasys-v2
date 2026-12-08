@@ -10,10 +10,13 @@ import {
   type ProposalItem,
   type ProposalStatus,
 } from '../domain/proposal'
+import type { ProposalTemplate, ProposalTemplateDraft } from '../domain/template'
 
 // Linhas como o banco as devolve (snake_case) e a conversão para o modelo do domínio.
 
 export interface ItemRow {
+  id: string
+  alternative: boolean
   line: string
   billing: string
   title: string
@@ -32,6 +35,8 @@ export interface ProposalRow {
   summary: string
   delivery_notes: string
   payment_terms: string
+  body: string
+  chosen_item_id: string | null
   valid_until: string | null
   discount_cents: number
   sent_at: string | null
@@ -48,8 +53,10 @@ export interface ClientOptionRow {
 }
 
 export const PROPOSAL_COLUMNS =
-  'id, number, client_id, title, status, summary, delivery_notes, payment_terms, valid_until, discount_cents, ' +
-  'sent_at, decided_at, decision_note, created_at, proposal_items(line, billing, title, description, quantity, unit_cents, position)'
+  'id, number, client_id, title, status, summary, delivery_notes, payment_terms, body, chosen_item_id, valid_until, ' +
+  'discount_cents, sent_at, decided_at, decision_note, created_at, ' +
+  // `!proposal_id`: proposals também aponta para proposal_items (chosen_item_id); sem isso o PostgREST responde 300.
+  'proposal_items!proposal_id(id, line, billing, title, description, quantity, unit_cents, position, alternative)'
 
 const pick = <T extends string>(allowed: readonly T[], value: string, fallback: T): T =>
   (allowed as readonly string[]).includes(value) ? (value as T) : fallback
@@ -61,7 +68,23 @@ const toItem = (row: ItemRow): ProposalItem => ({
   description: row.description,
   quantity: Number(row.quantity),
   unitCents: row.unit_cents,
+  alternative: row.alternative,
 })
+
+const byPosition = (items: readonly ItemRow[]) => [...items].sort((a, b) => a.position - b.position)
+
+/** Posição (no `items` ordenado) do plano escolhido, ou `null`. */
+export const chosenPositionOf = (
+  row: Pick<ProposalRow, 'chosen_item_id' | 'proposal_items'>,
+): number | null => {
+  if (!row.chosen_item_id) return null
+  const index = byPosition(row.proposal_items).findIndex((item) => item.id === row.chosen_item_id)
+  return index < 0 ? null : index
+}
+
+/** Id do item que está na posição pedida (para gravar a escolha do plano). */
+export const itemIdAt = (items: readonly ItemRow[], position: number): string | null =>
+  byPosition(items)[position]?.id ?? null
 
 export const toProposal = (row: ProposalRow): Proposal => ({
   id: row.id,
@@ -72,9 +95,11 @@ export const toProposal = (row: ProposalRow): Proposal => ({
   summary: row.summary,
   deliveryNotes: row.delivery_notes,
   paymentTerms: row.payment_terms,
+  body: row.body,
   validUntil: row.valid_until ?? '',
   discountCents: row.discount_cents,
-  items: [...row.proposal_items].sort((a, b) => a.position - b.position).map(toItem),
+  items: byPosition(row.proposal_items).map(toItem),
+  chosenPosition: chosenPositionOf(row),
   sentAt: row.sent_at,
   decidedAt: row.decided_at,
   decisionNote: row.decision_note,
@@ -94,6 +119,7 @@ export const toSaveFields = (draft: ProposalDraft) => ({
   summary: draft.summary,
   delivery_notes: draft.deliveryNotes,
   payment_terms: draft.paymentTerms,
+  body: draft.body,
   valid_until: draft.validUntil,
   discount_cents: draft.discountCents,
 })
@@ -106,4 +132,32 @@ export const toSaveItems = (items: readonly ProposalItem[]) =>
     description: item.description,
     quantity: item.quantity,
     unit_cents: item.unitCents,
+    alternative: item.alternative,
   }))
+
+export interface TemplateRow {
+  id: string
+  name: string
+  description: string
+  body: string
+  is_active: boolean
+  updated_at: string
+}
+
+export const TEMPLATE_COLUMNS = 'id, name, description, body, is_active, updated_at'
+
+export const toTemplate = (row: TemplateRow): ProposalTemplate => ({
+  id: row.id,
+  name: row.name,
+  description: row.description,
+  body: row.body,
+  active: row.is_active,
+  updatedAt: row.updated_at,
+})
+
+export const toTemplateRow = (draft: ProposalTemplateDraft) => ({
+  name: draft.name,
+  description: draft.description,
+  body: draft.body,
+  is_active: draft.active,
+})

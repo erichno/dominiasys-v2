@@ -131,17 +131,21 @@
   flex: 1;
   min-height: 0;
 }
+/* Cada assunto do menu é separado do anterior por um filete, e o título leva o celeste da marca (contraste
+   8,8:1 sobre o fundo do menu): os links ficam no prata azulado, então título e item não se confundem. */
 .workspace__group {
   display: grid;
   gap: 0.15rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--border);
 }
 .workspace__group-title {
   padding: 0 0.75rem;
-  font: 600 0.75rem/1 var(--font-display);
-  letter-spacing: 0.1em;
+  margin-bottom: 0.5rem;
+  font: 700 0.72rem/1.2 var(--font-display);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--text-muted);
-  margin-bottom: 0.4rem;
+  color: var(--color-celeste);
 }
 .workspace__link {
   display: flex;
@@ -345,4 +349,41 @@
   .workspace__content {
     padding: 0;
   }
+}
+
+/* Área do convidado de quadro ----------------------------------------------------------------------- */
+.guest {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+.guest__bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3.5rem;
+  padding: 0.5rem var(--page-gutter);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-900);
+}
+.guest__user {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.guest__content {
+  min-width: 0;
+  padding: var(--page-gutter);
+  padding-bottom: max(var(--page-gutter), env(safe-area-inset-bottom));
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
 }

@@ -1,4 +1,5 @@
 import type { ContractDraft, ContractTemplateDraft } from './contract'
+import type { Milestone, PaymentPlan } from './schedule'
 import { pendingPlaceholders, unknownVariables } from './variables'
 import { appError, err, ok, type Result } from '@/shared/kernel/result'
 
@@ -85,4 +86,39 @@ export function parseSignature(input: {
 
 export function parseCancelReason(reason: string): Result<string> {
   return text(reason, 'o motivo do cancelamento', 1000, true)
+}
+
+/** Marcos digitados: linhas totalmente em branco são ignoradas; as demais precisam de nome. */
+export function parseMilestones(list: readonly Milestone[]): Result<Milestone[]> {
+  const milestones: Milestone[] = []
+  for (const [index, raw] of list.entries()) {
+    if (raw.name.trim() === '' && raw.description.trim() === '' && raw.delivery.trim() === '') continue
+    const name = text(raw.name, `o nome do marco ${index + 1}`, 120, true)
+    if (!name.ok) return name
+    const description = text(raw.description, `a descrição do marco ${index + 1}`, 2000)
+    if (!description.ok) return description
+    const delivery = text(raw.delivery, `a entrega do marco ${index + 1}`, 2000)
+    if (!delivery.ok) return delivery
+    milestones.push({ name: name.value, description: description.value, delivery: delivery.value })
+  }
+  return ok(milestones)
+}
+
+export function parsePaymentPlan(plan: PaymentPlan): Result<PaymentPlan> {
+  if (!Number.isInteger(plan.installments) || plan.installments < 1 || plan.installments > 120)
+    return err(appError('installments-invalid', 'A quantidade de parcelas precisa ser de 1 a 120.'))
+  if (!isRealDate(plan.firstDueOn))
+    return err(appError('date-invalid', 'Informe a data do primeiro vencimento.'))
+  return ok(plan)
+}
+
+/** Parâmetros digitados: textos curtos, aparados. */
+export function parseParams(raw: Readonly<Record<string, string>>): Result<Record<string, string>> {
+  const params: Record<string, string> = {}
+  for (const [key, value] of Object.entries(raw)) {
+    const parsed = text(value, 'o parâmetro', 1000)
+    if (!parsed.ok) return parsed
+    params[key] = parsed.value
+  }
+  return ok(params)
 }

@@ -10,12 +10,14 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { BoardSettings } from './BoardSettings'
 import { BoardToolbar } from './BoardToolbar'
 import { CardDrawer } from './CardDrawer'
 import { CardFace, type CardDisplay } from './CardTile'
 import { ColumnView } from './ColumnView'
+import { ImportCardsPanel } from './ImportCardsPanel'
+import { ShareBoardPanel } from './ShareBoardPanel'
 import type { BoardScreenActions } from './use-board-screen'
 import { usePersistedFlag } from './use-persisted-flag'
 import { cardsOfColumn, childCounts, type BoardData } from '../domain/board-data'
@@ -82,19 +84,35 @@ interface BoardViewProps {
   people: readonly Person[]
   problem: string | null
   actions: BoardScreenActions
+  /** De onde o quadro é aberto: o painel da equipe ou a área do convidado. */
+  basePath?: string
+  /** Mostra o "← Quadros" (o convidado de um único quadro não tem para onde voltar). */
+  showBack?: boolean
 }
 
 /** O quadro: colunas com cards arrastáveis, filtros, configurações e o painel de detalhe do card. */
-export function BoardView({ data, people, problem, actions }: BoardViewProps) {
+export function BoardView({
+  data,
+  people,
+  problem,
+  actions,
+  basePath = '/painel/quadros',
+  showBack = true,
+}: BoardViewProps) {
   const { policy, profile } = useAccess()
   const canEdit = policy.can('quadros', 2)
   const [filter, setFilter] = useState<CardFilter>(NO_FILTER)
   const [hideSubtasks, toggleHideSubtasks] = usePersistedFlag('boards:hide-subtasks')
   const [showLabelText, toggleLabelText] = usePersistedFlag('boards:label-text')
   const [today] = useState(() => toIsoDate(new Date()))
-  const [openCardId, setOpenCardId] = useState<string | null>(null)
+  // `?card=<id>` abre o card já aberto (vem da visão "Todos os cards").
+  const [params] = useSearchParams()
+  const [openCardId, setOpenCardId] = useState<string | null>(() => params.get('card'))
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -107,6 +125,7 @@ export function BoardView({ data, people, problem, actions }: BoardViewProps) {
     labels: data.labels,
     cardLabels: data.cardLabels,
     cardAssignees: data.cardAssignees,
+    cardAttachments: data.cardAttachments,
     people,
     childCounts: childCounts(data.cards),
     showLabelText,
@@ -139,9 +158,11 @@ export function BoardView({ data, people, problem, actions }: BoardViewProps) {
     <div className="bd-board" style={{ '--board-color': data.board.color } as React.CSSProperties}>
       <header className="bd-page__head">
         <div>
-          <Link to="/painel/quadros" className="bd-back">
-            ← Quadros
-          </Link>
+          {showBack && (
+            <Link to={basePath} className="bd-back">
+              ← Quadros
+            </Link>
+          )}
           <h1>{data.board.title}</h1>
           {data.board.description && <p className="bd-muted">{data.board.description}</p>}
           {data.board.accessLink && (
@@ -151,18 +172,60 @@ export function BoardView({ data, people, problem, actions }: BoardViewProps) {
           )}
         </div>
         {canEdit && (
-          <Button
-            variant="secondary"
-            onClick={() => setSettingsOpen((open) => !open)}
-            aria-expanded={settingsOpen}
-          >
-            Configurações
-          </Button>
+          <div className="ds-actions">
+            <Button
+              variant="secondary"
+              onClick={() => setShareOpen((open) => !open)}
+              aria-expanded={shareOpen}
+            >
+              Compartilhar
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => setImportOpen((open) => !open)}
+              aria-expanded={importOpen}
+            >
+              Importar lista
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => setSettingsOpen((open) => !open)}
+              aria-expanded={settingsOpen}
+            >
+              Configurações
+            </Button>
+          </div>
         )}
       </header>
 
       {settingsOpen && (
         <BoardSettings board={data.board} onSave={actions.saveBoard} onClose={() => setSettingsOpen(false)} />
+      )}
+      {shareOpen && <ShareBoardPanel boardId={data.board.id} onClose={() => setShareOpen(false)} />}
+      {importOpen && (
+        <ImportCardsPanel
+          data={data}
+          people={people}
+          today={today}
+          onClose={() => setImportOpen(false)}
+          onCreate={async (drafts) => {
+            const result = await actions.importCards(drafts)
+            if (!result.ok) return { ok: false, message: result.error.message }
+            setImportOpen(false)
+            setNotice(
+              `${result.value} card${result.value === 1 ? '' : 's'} criado${result.value === 1 ? '' : 's'}.`,
+            )
+            return { ok: true, count: result.value }
+          }}
+        />
+      )}
+      {notice && (
+        <Alert tone="success">
+          {notice}{' '}
+          <Button variant="ghost" size="sm" onClick={() => setNotice(null)}>
+            Dispensar
+          </Button>
+        </Alert>
       )}
       {problem && (
         <Alert tone="danger">

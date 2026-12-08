@@ -1,4 +1,4 @@
-/* Mobile first: uma coluna e cabeçalho só com logo + "Entrar"; 54em+ ganha o menu e as colunas. */
+/* Mobile first: uma coluna e cabeçalho só com logo + "Fale conosco"; 54em+ ganha o menu e as colunas. */
 .landing {
   --container: 1120px;
   overflow-x: clip;
@@ -40,6 +40,23 @@
   transition: color var(--duration-micro) var(--ease-brand);
 }
 .landing__nav a:hover {
+  color: var(--text-strong);
+}
+
+.landing__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+/* No celular só o botão de contato: "Entrar" (área da equipe) fica no rodapé. */
+.landing__login {
+  display: none;
+  color: var(--text-muted);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 0.95rem;
+}
+.landing__login:hover {
   color: var(--text-strong);
 }
 
@@ -103,62 +120,112 @@
 .landing__section + .landing__section {
   border-top: 1px solid var(--border);
 }
-.landing__cards {
+/* Serviços ----------------------------------------------------------------------------------- */
+.landing__services {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   margin: 2.5rem 0 0;
   padding: 0;
   list-style: none;
 }
-.landing__cards--stacked {
-  grid-template-columns: 1fr;
-}
-.landing__card {
+.landing__service {
   height: 100%;
   display: grid;
   align-content: start;
-  gap: 0.6rem;
-  border-left: 4px solid var(--color-celeste);
+  gap: 0.7rem;
+  border-top: 4px solid var(--color-celeste);
 }
-.landing__card h3 {
-  font-size: 1.2rem;
+.landing__service h3 {
+  font-size: 1.3rem;
 }
-.landing__card p {
+.landing__service p {
   color: var(--text-muted);
 }
+/* A necessidade, nas palavras de quem lê: é por onde a pessoa se reconhece. */
+.landing__service .landing__need {
+  font: 700 0.78rem/1.2 var(--font-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-celeste);
+}
+.landing__service .landing__service-name {
+  font-size: 0.9rem;
+}
+.landing__points {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.4rem 0 0.8rem;
+  padding: 0;
+  list-style: none;
+}
+.landing__points li {
+  position: relative;
+  padding-left: 1.4rem;
+  color: var(--text-strong);
+  font-size: 0.98rem;
+}
+.landing__points li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--color-celeste);
+}
+.landing__service-action {
+  align-self: end;
+  justify-self: start;
+  max-width: 100%;
+  text-align: center;
+}
 
-.landing__line-grid {
+/* Quem está por trás ------------------------------------------------------------------------- */
+.landing__founder {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(2rem, 6vw, 5rem);
-  align-items: start;
+  gap: 2rem;
+  align-items: center;
 }
-.landing__line-grid .landing__cards {
-  margin-top: 0;
+.landing__companies p {
+  margin-bottom: 0.8rem;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+.landing__companies ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.landing__companies li {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-700);
+  font: 600 0.95rem var(--font-display);
+  overflow-wrap: anywhere;
 }
 
-/* Chamada final e rodapé ---------------------------------------------------------------------- */
-.landing__cta {
-  padding: clamp(2rem, 5vw, 3.5rem);
-  border-radius: var(--radius-card);
-  background: var(--gradient-brand);
-  box-shadow: var(--shadow-2);
+/* Contato ------------------------------------------------------------------------------------ */
+.landing__contact {
+  background: radial-gradient(60% 80% at 90% 100%, rgba(37, 99, 235, 0.22), transparent 70%);
 }
-.landing__cta .landing__eyebrow,
-.landing__cta .landing__lead {
-  color: rgba(255, 255, 255, 0.9);
+.landing__contact-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 4rem);
+  align-items: start;
 }
-.landing__cta .ds-button--primary {
+.landing__channel {
   margin-top: 2rem;
-  background: var(--color-navy);
 }
-.landing__cta .ds-button--primary:hover {
-  background: var(--surface-900);
-}
-.landing__cta-text {
-  margin-top: 2rem;
-  font: 600 1.25rem/1.3 var(--font-display);
+.landing__form {
+  min-width: 0;
 }
 
 .landing__footer {
@@ -179,7 +246,16 @@
   .landing__nav {
     display: flex;
   }
-  .landing__line-grid {
+  .landing__login {
+    display: inline;
+  }
+  .landing__services {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .landing__founder {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .landing__contact-grid {
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   }
 }

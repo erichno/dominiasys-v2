@@ -144,7 +144,10 @@
   align-items: center;
   gap: 0.4rem;
   min-height: var(--touch-target);
-  padding: 0 0.8rem;
+  max-width: 100%;
+  padding: 0.2rem 0.8rem;
+  text-align: left;
+  overflow-wrap: anywhere;
   border: 1px solid var(--surface-500);
   border-radius: 999px;
   background: transparent;
@@ -170,6 +173,7 @@
   opacity: 0.7;
 }
 .bd-avatar {
+  flex: none;
   display: inline-grid;
   place-items: center;
   width: 26px;
@@ -441,6 +445,21 @@ h2.bd-column__title {
   color: var(--text-strong);
   font-size: 0.75rem;
 }
+.bd-card__clip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+.bd-card__clip svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .bd-card__tag--high {
   background: rgba(245, 158, 11, 0.22);
   color: #fcd34d;
@@ -586,6 +605,175 @@ h2.bd-column__title {
   overflow-wrap: anywhere;
 }
 
+/* Anexos do card. Nomes de arquivo são longos e sem espaços: `minmax(0, 1fr)` + quebra em qualquer ponto. */
+.bd-attach {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bd-attach__drop {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+  padding: 0.8rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-700);
+}
+.bd-attach__drop.is-dragging {
+  border-color: var(--color-celeste);
+  background: var(--surface-600, var(--surface-700));
+}
+.bd-attach__drop .bd-muted {
+  max-width: 100%;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.bd-attach__pick {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-celeste);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-celeste);
+  font: 600 0.92rem var(--font-display);
+  cursor: pointer;
+}
+.bd-attach__pick:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.bd-attach__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.4rem 0.75rem;
+  align-items: center;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-700);
+}
+.bd-attach__thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--surface-600, var(--surface-800));
+  color: var(--text-muted);
+  font: 700 0.7rem var(--font-display);
+  text-transform: uppercase;
+}
+.bd-attach__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bd-attach__info {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.bd-attach__info .bd-muted {
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.bd-attach__name {
+  overflow-wrap: anywhere;
+}
+.bd-attach__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  grid-column: 1 / -1;
+}
+
+/* Imagem ampliada (anexos). Fica acima do painel do card (z-index 40). */
+.bd-attach__thumb--image {
+  padding: 0;
+  border: 0;
+  cursor: zoom-in;
+}
+.bd-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: rgba(2, 8, 20, 0.99);
+  color: var(--text-strong);
+  outline: 0;
+  touch-action: pan-y;
+}
+.bd-viewer__bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.6rem 0.8rem;
+  padding-top: max(0.6rem, env(safe-area-inset-top));
+}
+.bd-viewer__title {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+}
+.bd-viewer__title strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bd-viewer__stage {
+  display: grid;
+  /* Célula de tamanho definido: sem isso o `max-height: 100%` da imagem não tem a que se referir. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  min-height: 0;
+  padding: 0 0.5rem;
+  padding-bottom: max(0.8rem, env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+.bd-viewer__stage img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+.bd-viewer__stage.is-zoomed {
+  place-items: start;
+  overflow: auto;
+}
+.bd-viewer__stage.is-zoomed img {
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}
+.bd-viewer__nav {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 64px;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: rgba(2, 8, 20, 0.55);
+  color: inherit;
+  font: 400 2.2rem/1 var(--font-display);
+  cursor: pointer;
+}
+.bd-viewer__nav--prev {
+  left: 0.4rem;
+}
+.bd-viewer__nav--next {
+  right: 0.4rem;
+}
+
 /* Com mouse: controles compactos (o toque fica com os 44px da base). */
 @media (pointer: fine) {
   .bd-chip {
@@ -636,4 +824,153 @@ h2.bd-column__title {
   .bd-progress > span {
     transition: none;
   }
+}
+
+/* Importar lista de pendências como cards ------------------------------------------------------ */
+.bd-import {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+}
+.bd-import__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.bd-import__head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.bd-import__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bd-import__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-700);
+}
+.bd-import__row[data-off] {
+  opacity: 0.55;
+}
+.bd-import__top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.6rem;
+}
+.bd-import__top .ds-check {
+  padding-top: 0.7rem;
+}
+.bd-import__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 0.6rem;
+}
+.bd-import__note {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.bd-import__note--warn {
+  color: #fcd34d;
+}
+
+/* Visão geral: todos os cards ----------------------------------------------------------------------- */
+.bd-boardchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.bd-boardchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.bd-boardchip i,
+.bd-card__board i {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 3px;
+  background: var(--board-color, var(--color-royal));
+}
+.bd-boardchip small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.bd-boardchip__late {
+  color: var(--color-danger);
+}
+.bd-card__board {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.bd-linkbutton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-link, inherit);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Compartilhar quadro ------------------------------------------------------------------------------- */
+.bd-share {
+  display: grid;
+  gap: 0.9rem;
+}
+.bd-share__form {
+  display: grid;
+  gap: 0.7rem;
+  max-width: 34rem;
+}
+.bd-share__pass {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+.bd-share__list {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bd-share__member {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-700);
+}
+.bd-share__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.bd-share__seen {
+  margin: 0;
+}
+.bd-share__password {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem;
 }

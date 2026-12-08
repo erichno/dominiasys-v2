@@ -5,6 +5,7 @@ import {
   withBoard,
   withCardAdded,
   withCardAssignees,
+  withCardAttachments,
   withCardChanged,
   withCardLabels,
   withCardMoved,
@@ -18,6 +19,7 @@ import {
 import type { Card, CardChanges, CardType } from '../domain/card'
 import type { MovePlan } from '../domain/drag'
 import type { BoardLabel } from '../domain/label'
+import type { ImportDraft } from '../domain/import-cards'
 import type { Person } from '../domain/person'
 import { ok, type Result } from '@/shared/kernel/result'
 
@@ -30,15 +32,15 @@ export type BoardScreenState =
  * Estado e ações da tela de um quadro. As mudanças são aplicadas na tela por funções puras do domínio e
  * confirmadas pelo servidor; quando o servidor recusa, a tela volta ao que o servidor tem (`reload`).
  */
-export function useBoardScreen(boardId: string) {
-  const { boards, cards } = useBoards()
+export function useBoardScreen(boardId: string, options: { trackVisit?: boolean } = {}) {
+  const { boards, cards, cardImport } = useBoards()
   const [state, setState] = useState<BoardScreenState>({ status: 'loading' })
   const [problem, setProblem] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
 
   useEffect(() => {
     let active = true
-    void Promise.all([boards.load(boardId), boards.people()]).then(([data, people]) => {
+    void Promise.all([boards.load(boardId), boards.people(boardId)]).then(([data, people]) => {
       if (!active) return
       if (!data.ok) return setState({ status: 'error', message: data.error.message })
       // Sem a lista de pessoas o quadro continua útil; só não dá para atribuir responsáveis.
@@ -48,6 +50,12 @@ export function useBoardScreen(boardId: string) {
       active = false
     }
   }, [boards, boardId, tick])
+
+  // Convidado: abrir o quadro registra a entrada (e avisa quem compartilhou). Uma vez por abertura da tela.
+  const trackVisit = options.trackVisit ?? false
+  useEffect(() => {
+    if (trackVisit) void boards.visit(boardId)
+  }, [boards, boardId, trackVisit])
 
   const reload = useCallback(() => setTick((value) => value + 1), [])
   const data = state.status === 'ready' ? state.data : null
@@ -109,6 +117,10 @@ export function useBoardScreen(boardId: string) {
       if (!report(await cards.setAssignees(cardId, next, current)).ok) reload()
     },
 
+    /** O painel do card informa quantos anexos ele tem, para o card do quadro mostrar o grampo. */
+    setAttachmentCount: (cardId: string, count: number) =>
+      update((current) => withCardAttachments(current, cardId, count)),
+
     async addLabel(name: string, color: string): Promise<Result<BoardLabel>> {
       const result = await boards.addLabel(boardId, name, color)
       if (result.ok) update((current) => withLabelAdded(current, result.value))
@@ -135,6 +147,13 @@ export function useBoardScreen(boardId: string) {
     async removeColumn(id: string) {
       const result = report(await boards.removeColumn(id))
       if (result.ok) update((current) => withColumnRemoved(current, id))
+    },
+
+    /** Cria os cards revisados da importação (tudo ou nada) e recarrega o quadro com eles. */
+    async importCards(drafts: readonly ImportDraft[]): Promise<Result<number>> {
+      const result = await cardImport.create(boardId, drafts)
+      if (result.ok) reload()
+      return result
     },
 
     async saveBoard(draft: BoardDraft): Promise<Result<void>> {

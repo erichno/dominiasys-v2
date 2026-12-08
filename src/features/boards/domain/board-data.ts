@@ -13,6 +13,8 @@ export interface BoardData {
   readonly cardLabels: Readonly<Record<string, readonly string[]>>
   /** card → responsáveis. */
   readonly cardAssignees: Readonly<Record<string, readonly string[]>>
+  /** card → quantos anexos tem (só os que têm; sem entrada = nenhum). */
+  readonly cardAttachments: Readonly<Record<string, number>>
 }
 
 export const cardsOfColumn = (cards: readonly Card[], columnId: string): Card[] =>
@@ -50,6 +52,7 @@ export const withCardChanged = (data: BoardData, id: string, changes: CardChange
 export function withCardRemoved(data: BoardData, id: string): BoardData {
   const { [id]: _labels, ...cardLabels } = data.cardLabels
   const { [id]: _assignees, ...cardAssignees } = data.cardAssignees
+  const { [id]: _attachments, ...cardAttachments } = data.cardAttachments
   return {
     ...data,
     cards: data.cards
@@ -57,6 +60,7 @@ export function withCardRemoved(data: BoardData, id: string): BoardData {
       .map((card) => (card.parentId === id ? { ...card, parentId: null } : card)),
     cardLabels,
     cardAssignees,
+    cardAttachments,
   }
 }
 
@@ -101,6 +105,13 @@ export const withCardAssignees = (
   ...data,
   cardAssignees: { ...data.cardAssignees, [cardId]: personIds },
 })
+
+/** Atualiza quantos anexos o card tem (zero tira a entrada). */
+export function withCardAttachments(data: BoardData, cardId: string, count: number): BoardData {
+  if ((data.cardAttachments[cardId] ?? 0) === count) return data
+  const { [cardId]: _previous, ...others } = data.cardAttachments
+  return { ...data, cardAttachments: count > 0 ? { ...others, [cardId]: count } : others }
+}
 
 /**
  * Reflete na tela um card movido (antes de o servidor confirmar). Entrar numa coluna "concluído" marca a

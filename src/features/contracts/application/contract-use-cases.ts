@@ -4,9 +4,19 @@ import { buildValues } from '../domain/build-values'
 import type { ClientOption, Contract, ContractDraft } from '../domain/contract'
 import type { ClientSnapshot, ProposalOption, ProposalSnapshot } from '../domain/source'
 import { proposalValues } from '../domain/source'
-import { checkSendable, parseCancelReason, parseContractDraft, parseSignature } from '../domain/validation'
+import type { Milestone, PaymentPlan } from '../domain/schedule'
+import {
+  checkSendable,
+  parseCancelReason,
+  parseContractDraft,
+  parseMilestones,
+  parsePaymentPlan,
+  parseParams,
+  parseSignature,
+} from '../domain/validation'
 import { renderTemplate } from '../domain/variables'
 import { todayIso } from '@/shared/kernel/money'
+import type { CompanySnapshot } from '@/shared/kernel/party-values'
 import { appError, err, type Result } from '@/shared/kernel/result'
 
 export type ContractOrigin =
@@ -20,6 +30,13 @@ export interface NewContractRequest {
   readonly title: string
   readonly startsOn: string
   readonly endsOn: string
+  /** Parâmetros digitados (chave → texto): prazos, garantia, foro, forma de pagamento… */
+  readonly params?: Readonly<Record<string, string>>
+  readonly milestones?: readonly Milestone[]
+  /** Parcelas mensais do valor total; `null` quando o modelo não usa o cronograma. */
+  readonly payment?: PaymentPlan | null
+  /** Valor total em centavos, informado à mão no contrato avulso (sem proposta). */
+  readonly manualTotalCents?: number
 }
 
 export interface ContractUseCases {
@@ -27,6 +44,8 @@ export interface ContractUseCases {
   get(id: string): Promise<Result<Contract>>
   clientOptions(): Promise<Result<ClientOption[]>>
   pendingProposals(): Promise<Result<ProposalOption[]>>
+  /** Dados da Domínia (contratada), para avisar quando o perfil está incompleto. */
+  companyProfile(): Promise<Result<CompanySnapshot>>
   /** Gera o contrato (rascunho) preenchendo o modelo com os dados do cliente e da proposta. Devolve o id. */
   create(request: NewContractRequest): Promise<Result<string>>
   update(id: string, draft: ContractDraft): Promise<Result<void>>
@@ -65,6 +84,7 @@ export function createContractUseCases(deps: {
     get: (id) => contracts.get(id),
     clientOptions: () => sources.clientOptions(),
     pendingProposals: () => sources.pendingProposals(),
+    companyProfile: () => sources.company(),
 
     async create(request) {
       const template = await templates.get(request.templateId)
@@ -73,11 +93,34 @@ export function createContractUseCases(deps: {
       const origin = await loadOrigin(request.origin)
       if (!origin.ok) return origin
       const { client, proposal } = origin.value
+      const company = await sources.company()
+      if (!company.ok) return company
 
-      const values = buildValues(client, proposal, {
+      const params = parseParams(request.params ?? {})
+      if (!params.ok) return params
+      const milestones = parseMilestones(request.milestones ?? [])
+      if (!milestones.ok) return milestones
+      let payment: PaymentPlan | null = null
+      if (request.payment) {
+        const parsedPlan = parsePaymentPlan(request.payment)
+        if (!parsedPlan.ok) return parsedPlan
+        payment = parsedPlan.value
+      }
+      const manualTotalCents = request.manualTotalCents ?? 0
+      if (!Number.isInteger(manualTotalCents) || manualTotalCents < 0)
+        return err(appError('value-invalid', 'O valor total precisa ser positivo.'))
+      const knownTotal = proposal ? proposalValues(proposal).totalCents : manualTotalCents
+      if (payment && knownTotal <= 0)
+        return err(appError('payment-no-value', 'Informe o valor total para dividir em parcelas.'))
+
+      const values = buildValues(client, company.value, proposal, {
         startsOn: request.startsOn,
         endsOn: request.endsOn,
         today: today(),
+        params: params.value,
+        milestones: milestones.value,
+        payment,
+        manualTotalCents,
       })
       const { text, unknown } = renderTemplate(template.value.body, values)
       if (unknown.length > 0)
@@ -88,7 +131,7 @@ export function createContractUseCases(deps: {
           ),
         )
 
-      const totals = proposal ? proposalValues(proposal) : { totalCents: 0, monthlyCents: 0 }
+      const totals = proposal ? proposalValues(proposal) : { totalCents: manualTotalCents, monthlyCents: 0 }
       const draft: ContractDraft = {
         clientId: client.id,
         title: request.title.trim() === '' ? `Contrato — ${client.name}` : request.title,

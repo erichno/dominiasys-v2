@@ -26,10 +26,13 @@ src/
       testing/         fakes em memória das portas
     clients/           clientes (empresa ou pessoa) e contatos
     proposals/         propostas comerciais com itens por linha de negócio (Consulting/Solutions/Academy/Products)
-    contracts/         modelos de contrato com variáveis, contratos gerados da proposta, impressão/PDF
+    contracts/         modelos de contrato com variáveis/parâmetros, contratos gerados da proposta, marcos e parcelas, impressão/PDF
+    company/           perfil da Domínia (contratada), usado como variáveis nos documentos
+    template-assistant/ importar PDF → modelo de proposta/contrato com a IA (usa a Central de IA)
     finance/           Finanças: caixa, extratos e conciliação, cartões, fundos, metas, custos e balanço do ano
     ai-center/         Central de IA: chaves dos provedores, catálogo de modelos, modelo de cada uso; useAiAvailable
-    workspace/         casca da área logada (menu por permissão, dashboard)
+    notifications/     avisos do que os convidados dos quadros fazem (entradas e comentários); contador no menu
+    workspace/         casca da área logada (menu por permissão, dashboard) e da área do convidado
     landing/           página principal pública (conteúdo da Apresentação Comercial)
     business-lines/    Consulting/Solutions/Academy/Products (placeholders com permissão)
 supabase/
@@ -37,7 +40,8 @@ supabase/
   functions/users/     Edge Function de gestão de usuários (+ rules.ts puro e testado)
   functions/ai-settings/  Edge Function da Central de IA: o que envolve a chave (conectar, catálogo, testar)
   functions/_shared/ai/   GATEWAY DE IA para todas as Edge Functions (hexagonal: domínio, portas, provedores)
-  tests/               pgTAP: controle de acesso, quadros, comercial e Central de IA
+  functions/board-share/  Edge Function do compartilhamento de quadros (+ rules.ts puro e testado)
+  tests/               pgTAP: controle de acesso, quadros, compartilhamento, comercial e Central de IA
 ```
 
 ## Regra de dependência (verificada por `npm run check:architecture`)
@@ -57,6 +61,17 @@ infrastructure┘
 - `@/shared/ui` é o único caminho para componentes visuais.
 
 Benefício prático: os casos de uso e as telas de acesso são testados com fakes em memória (`testing/fakes.ts`), sem Docker nem rede.
+
+### Quadro compartilhado com alguém de fora da equipe
+
+Uma pessoa (cliente, sócio, parceiro) entra com login próprio e vê **somente os quadros em que foi incluída**, em modo leitura, e **comenta** nos cards. Não cria, move nem edita nada. Quem compartilhou é avisado de tudo o que ela faz.
+
+- **Papel `collaborator`**: nenhuma funcionalidade do painel (o padrão do papel é 0 e a constraint `profiles_collaborator_no_permissions` impede ajuste individual). Não aparece em Usuários (a função `users` só lista a equipe) e `/painel` o devolve para `/quadros` (`RequireAudience`); a equipe que cai em `/quadros` volta ao painel. Isso só organiza a navegação: **quem decide é o banco**.
+- **`board_members`** liga pessoa e quadro e guarda `added_by`, `first_seen_at`, `last_seen_at` e `visits`. Só a função `board-share` (chave de serviço) cria e remove; o navegador marca a entrada pela RPC `board_visit` (única escrita que ele tem).
+- **Leitura por `board_level(quadro)`** = o maior entre a permissão global `quadros` e a participação (1 = ver e comentar). As políticas de _ver_ de quadros, colunas, rótulos, cards, responsáveis, checklist, comentários e histórico usam isso; **escrever segue só com a permissão global (nível 2)**, que o convidado não tem. Convidado desativado perde o acesso na hora (`profiles.active`). `board_people(quadro)` devolve a equipe e os participantes (para mostrar quem comentou) e nada de quadros alheios.
+- **Edge Function `board-share`** (exige `quadros` = editar; `rules.ts` puro e testado): `add` (convite por e-mail **ou** senha definida na hora), `list`, `remove`, `set_password`, `reset`. E-mail de quem é da equipe é recusado (ela já vê os quadros pelo painel). Tirar o último quadro bloqueia o login; incluir de novo reativa. Inclusão, remoção e troca de senha vão para `access_audit_log`. O perfil nasce `staff` (gatilho do Auth) e vira `collaborator` logo em seguida; se isso falhar, a conta é desfeita.
+- **Saber se entrou e quando**: a lista de participantes mostra _Convite pendente_, _Ainda não entrou_ ou _Já entrou_ (primeira e última visita, número de acessos; visitas separadas por mais de 30 min contam como novas).
+- **Notificações** (feature `notifications`, tabela `notifications`): o banco avisa **quem incluiu** o convidado (ou, se essa conta sumiu ou foi desativada, os superadmins) a cada **entrada** (na primeira vez e ao voltar depois de 3 h; recarregar não avisa) e a cada **comentário** do convidado. Comentário da equipe não gera aviso. O navegador só lê, marca como lida e apaga as próprias (`read_at` é a única coluna gravável); o link do aviso é montado no banco e a tela só segue caminhos `/painel/…`. O painel mostra o contador no menu (atualiza a cada minuto e ao voltar para a aba) e a lista em **Notificações**. Não há e-mail nem push: precisaria de um provedor de e-mail configurado.
 
 ## Permissões — fonte única no banco
 
@@ -85,7 +100,10 @@ Segue o recurso "Atividades" do projeto de referência, com estas decisões:
 - **Responsáveis** numa única tabela (`card_assignees`); o projeto de referência mantinha também `cards.assignee_id` sincronizado por compatibilidade de publicação, que aqui não existe. A lista de pessoas vem de `board_people()` (só id/nome/papel de quem vê os quadros).
 - **Escritas sem permissão não dão erro no RLS** (afetam 0 linhas). O adaptador trata "nenhuma linha afetada" como falha (`fromWrite`), em vez de mostrar sucesso falso.
 - **Arrastar**: `domain/drag.ts` calcula coluna e posição (subindo entra antes do alvo; descendo, depois). A tela aplica a mudança na hora e reverte (`reload`) se o servidor recusar. Quem só vê recebe cards comuns (sem atributos de arrastável).
-- **Fora desta rodada** (existem na referência): compartilhar quadro com colaboradores externos (papel `collaborator`, tabela `board_members` e Edge Function `board-share`), importar pendências em lote, visão "Todos os cards", anexos de imagem e imagem de fundo (dependem de Storage).
+- **Importar lista** (`ImportCardsPanel`, domínio `import-cards.ts` e `person-match.ts`): colar texto → separar com IA (Edge Function `ai-board-import`, uso `quadros.importar` na Central de IA) ou sem IA (`parseListLocal`, por linha) → **revisão obrigatória** → criar. A resposta da IA é JSON e nunca entra direto: `resolveAiItems` confere id de pessoa/coluna, prioridade, prazo (não aceita data passada) e título; nome escrito no lugar de id é reconhecido por aproximação e, se ambíguo, vira aviso. O servidor recebe só nomes das pessoas e títulos dos cards em aberto (para apontar repetidas). A criação usa a RPC `create_cards_bulk` (SECURITY INVOKER: RLS e os gatilhos de numeração/coluna/histórico valem; 1–100 itens; atômica). Corrige um defeito da referência: `resp` casava dentro de “resposta”.
+- **Todos os cards** (`/painel/quadros/todos`, `domain/all-cards.ts`): os cards de todos os quadros (não arquivados) num só lugar, para a visão geral das ações. Os quadros não têm as mesmas colunas, então as de mesmo nome (sem acento/caixa) são **reunidas** e ordenadas pela posição relativa média ("Backlog" à esquerda, "Concluído" à direita). Filtros: quadro (chips com andamento e atrasados), responsável, tipo, rótulo (por nome, juntando quadros), busca e subtarefas. Clicar num card abre o quadro dele com o card aberto (`?card=<id>`): a edição continua num só lugar.
+- **Compartilhar um quadro** (convidado de fora da equipe): ver abaixo.
+- **Fora desta rodada** (existem na referência): anexos de imagem e imagem de fundo (dependem de Storage).
 
 ## Comercial: clientes, propostas e contratos (features `clients`, `proposals`, `contracts`)
 
@@ -97,9 +115,32 @@ Três features independentes (cada uma com a própria permissão: `clientes`, `p
 - **Proposta salva por inteiro** na função `proposal_save` (cabeçalho + itens numa transação, `SECURITY INVOKER`: RLS e grants valem como se o navegador escrevesse direto). Numeração (`PROP-0001`, `CONT-0001`) e autor vêm do servidor.
 - **Itens por linha de negócio** com cobrança `unico`, `mensal` ou `hora`. O domínio (`pricing.ts`) separa o _valor inicial_ (único + horas, menos desconto) da _recorrência mensal_; valores trafegam em **centavos inteiros**.
 - **Contrato = texto congelado.** O modelo (`contract_templates`) usa variáveis `{{cliente_nome}}`, `{{proposta_valor_total}}`…; ao gerar, o texto é preenchido e salvo, e dali em diante não depende mais do modelo nem da proposta. Dado que falta vira `[preencher: …]`, destacado no documento, e **bloqueia o envio** até ser resolvido. Variável desconhecida no modelo é recusada ao salvar o modelo (erro de digitação). O texto usa uma sintaxe mínima (`# ` título, `- ` lista), renderizada como React — nada de HTML de entrada, sem sanitização a manter.
-- **PDF = impressão do navegador** (`@media print` esconde menu e cabeçalho; `Paper` do design system é a folha clara). Assinatura é _registrada_ (quem, quando) — não há assinatura eletrônica nem área do cliente.
-- O **modelo de partida** (`starter-template.ts`) é um ponto de partida, não aconselhamento jurídico: revisar com quem responde juridicamente pela Domínia (os dados da Domínia ficam como `[preencher: …]`).
-- **Fora desta rodada**: área do cliente (aprovar proposta e assinar online), assinatura eletrônica, editor rico e importação de .docx, cobrança/pagamentos, perfil da empresa (dados da Domínia como variáveis).
+- **PDF = impressão do navegador** (`@media print` esconde menu e cabeçalho; `Paper` do design system é a folha clara; `---` no texto quebra a página). Assinatura é _registrada_ (quem, quando) — não há assinatura eletrônica nem área do cliente.
+- Os **modelos de partida** (`starter-template.ts`) são pontos de partida, não aconselhamento jurídico: revisar com quem responde juridicamente pela Domínia. Cláusulas específicas de um projeto (IA, capacidades…) entram no texto do modelo ou no escopo da proposta.
+
+### Preenchimento dinâmico (proposta e contrato)
+
+- **Motor único no kernel** (`shared/kernel/template.ts`): `{{variavel}}` com catálogo por documento. Variável _conhecida mas vazia_ vira `[preencher: …]` e bloqueia o envio; variável _desconhecida_ é recusada ao salvar o modelo. Renderiza como React (`RichText`), nunca como HTML de entrada.
+- **Parâmetros** (`ParamDef`: texto, quantidade, valor, texto longo) são variáveis que a pessoa preenche ao gerar o documento, com padrão (o foro assume a cidade da Domínia). Quantidade sai "60 (sessenta)" e valor, "R$ 150,00"; valores monetários também saem por extenso (`shared/kernel/words.ts`).
+- **Marcos e parcelas** (`contracts/domain/schedule.ts`): o cronograma divide o valor total em parcelas mensais; os centavos que sobram vão para a última.
+- **Dados das partes** (`shared/kernel/party-values.ts`): cliente e Domínia viram variáveis a partir de um instantâneo; proposta e contrato não dependem do código um do outro, só do que o banco devolve (`proposal_client`, `contract_client`, `company_for_documents`).
+- **Planos alternativos**: itens marcados como alternativa não somam no total; a aprovação exige escolher um plano (o gatilho do banco confere) e só o plano escolhido segue para o contrato.
+
+### Modelo a partir de um PDF (feature `template-assistant`)
+
+- **Fluxo**: PDF → texto no navegador (`pdf.js`, carregado sob demanda; `domain/pdf-lines.ts` refaz linhas e parágrafos a partir dos pedaços posicionados) → Edge Function `ai-template` → modelo sugerido (nome, descrição, texto com `{{variáveis}}`, trechos trocados e itens a revisar) → a pessoa confere e só então aplica no editor. Nada é salvo nem aplicado sem confirmação.
+- **O catálogo de variáveis mora no front** (ao lado de quem substitui os valores) e vai junto de cada pedido; o prompt (editável na Central de IA, usos `contratos.modelo` e `propostas.modelo`) não lista variáveis, então não envelhece quando o catálogo cresce.
+- **A resposta da IA nunca entra direto** (`supabase/functions/ai-template/rules.ts`, puro e testado): formato em seções (`=== MODELO ===`…, não JSON, que quebra em textos longos), tamanho mínimo em relação ao original (barra resumo disfarçado), variável fora do catálogo vira `[preencher: …]` e é avisada, em vez de derrubar o pedido. O navegador confere de novo (`verifySuggestion`).
+- **Permissão**: editar a funcionalidade do documento (`contratos`/`propostas` ≥ 2). Consumo e orçamento seguem a Central de IA. A proposta importada deixa de fora o que o sistema monta (capa, planos, tabela de investimento, totais, rodapé).
+- **Destaque das marcações** (`TagTextArea` em `shared/ui`, `shared/kernel/template-tags.ts`): um espelho atrás do campo, com o mesmo texto e só as marcações com fundo; nada do destaque é salvo e o campo cresce com o texto.
+
+### Ficha cadastral pública
+
+- Única escrita sem login: a função `submit_client_intake(p jsonb, p_website text)`. Nada de acesso direto às tabelas para `anon`. Proteções: campo isca (`website`), limite de 10 000 bytes no payload e por campo, limite global (60 envios/hora e 500 pendentes) e leitura apenas por quem tem `clientes` ≥ 2.
+- A equipe revisa a fila e **converte** (`intake_convert` cria o cliente como lead e o contato principal; documento duplicado é recusado) ou **descarta** com motivo.
+- Não há CAPTCHA nem e-mail de confirmação; se houver abuso, o próximo passo é um desafio (Turnstile) na frente da função.
+
+- **Fora desta rodada**: área do cliente (aprovar proposta e assinar online), assinatura eletrônica, editor rico e importação de .docx, cobrança/pagamentos, anexos na ficha pública, parcelas desiguais.
 
 ## Central de IA (feature `ai-center`)
 

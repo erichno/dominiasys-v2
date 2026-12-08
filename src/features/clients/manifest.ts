@@ -10,6 +10,7 @@ export const clientsManifest = defineFeature({
   nav: [{ to: '/painel/clientes', label: 'Clientes' }],
   routes: [
     { path: 'clientes', component: lazy(() => import('./presentation/ClientsPage')) },
+    { path: 'clientes/fichas', component: lazy(() => import('./presentation/IntakesPage')) },
     { path: 'clientes/:id', component: lazy(() => import('./presentation/ClientPage')) },
   ],
 })

@@ -26,6 +26,7 @@ import {
   type Role,
   type Target,
   isRole,
+  ROLES,
 } from './rules.ts'
 
 // Conta "desativada" = banida por ~100 anos no Auth (impede novo login e renovação do token)
@@ -81,6 +82,8 @@ async function listMembers({ admin, userId }: AuthedCall) {
   const { data: profiles, error } = await admin
     .from('profiles')
     .select('id, full_name, email, role, permissions, active, created_at')
+    // Convidados de quadros (collaborator) não são equipe: aparecem no compartilhamento do quadro, não aqui.
+    .in('role', ROLES)
     .order('role')
     .order('full_name')
   if (error) throw error

@@ -1,140 +1,13 @@
 import { useMemo, useState } from 'react'
-import {
-  BILLING_LABELS,
-  BILLING_UNIT_LABELS,
-  BILLINGS,
-  BUSINESS_LINE_LABELS,
-  BUSINESS_LINES,
-  type Billing,
-  type BusinessLine,
-  type ClientOption,
-  type ProposalDraft,
-} from '../domain/proposal'
-import { itemTotalCents, proposalTotals } from '../domain/pricing'
+import { blankItem, toInputs, totalsOf, type ItemInput } from './item-inputs'
+import { ProposalItemRow } from './ProposalItemRow'
+import { ProposalTextSection } from './ProposalTextSection'
+import { ProposalTotalsSummary } from './ProposalTotalsSummary'
+import type { ClientOption, ProposalDraft } from '../domain/proposal'
+import type { ProposalTemplate } from '../domain/template'
 import { itemFromInput } from '../domain/validation'
-import { centsToInput, formatCents, parseMoneyToCents } from '@/shared/kernel/money'
+import { centsToInput, parseMoneyToCents } from '@/shared/kernel/money'
 import { Alert, Button, Card, SelectField, TextAreaField, TextField } from '@/shared/ui'
-
-/** Linha do editor: tudo como texto digitado; vira número só ao salvar. */
-interface ItemInput {
-  key: number
-  line: BusinessLine
-  billing: Billing
-  title: string
-  description: string
-  quantity: string
-  unitPrice: string
-}
-
-let nextKey = 1
-const newKey = () => nextKey++
-
-const blankItem = (): ItemInput => ({
-  key: newKey(),
-  line: 'solutions',
-  billing: 'unico',
-  title: '',
-  description: '',
-  quantity: '1',
-  unitPrice: '',
-})
-
-const toInputs = (draft: ProposalDraft): ItemInput[] =>
-  draft.items.map((item) => ({
-    key: newKey(),
-    line: item.line,
-    billing: item.billing,
-    title: item.title,
-    description: item.description,
-    quantity: String(item.quantity).replace('.', ','),
-    unitPrice: centsToInput(item.unitCents),
-  }))
-
-/** Total da linha para mostrar na tela; valor ainda inválido conta como 0 (a validação é ao salvar). */
-function rowTotal(row: ItemInput): number {
-  const parsed = itemFromInput(row)
-  return parsed.ok && Number.isFinite(parsed.value.quantity) ? itemTotalCents(parsed.value) : 0
-}
-
-function ItemRow({
-  index,
-  row,
-  onChange,
-  onRemove,
-}: {
-  index: number
-  row: ItemInput
-  onChange: (patch: Partial<ItemInput>) => void
-  onRemove: () => void
-}) {
-  return (
-    <li className="pr-item">
-      <div className="pr-item__head">
-        <strong>Item {index + 1}</strong>
-        <span className="pr-item__total">{formatCents(rowTotal(row))}</span>
-        <Button variant="ghost" size="sm" onClick={onRemove} aria-label={`Remover item ${index + 1}`}>
-          Remover
-        </Button>
-      </div>
-      <div className="ds-form-grid">
-        <SelectField
-          label={`Linha de negócio (item ${index + 1})`}
-          value={row.line}
-          onChange={(event) => onChange({ line: event.target.value as BusinessLine })}
-        >
-          {BUSINESS_LINES.map((line) => (
-            <option key={line} value={line}>
-              {BUSINESS_LINE_LABELS[line]}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label={`Cobrança (item ${index + 1})`}
-          value={row.billing}
-          onChange={(event) => onChange({ billing: event.target.value as Billing })}
-        >
-          {BILLINGS.map((billing) => (
-            <option key={billing} value={billing}>
-              {BILLING_LABELS[billing]}
-            </option>
-          ))}
-        </SelectField>
-        <div className="ds-form-grid__wide">
-          <TextField
-            label={`Nome do item ${index + 1}`}
-            value={row.title}
-            maxLength={160}
-            placeholder="Ex.: Desenvolvimento do portal"
-            onChange={(event) => onChange({ title: event.target.value })}
-          />
-        </div>
-        <TextField
-          label={`Quantidade (item ${index + 1})`}
-          value={row.quantity}
-          inputMode="decimal"
-          hint={BILLING_UNIT_LABELS[row.billing]}
-          onChange={(event) => onChange({ quantity: event.target.value })}
-        />
-        <TextField
-          label={`Valor unitário (item ${index + 1})`}
-          value={row.unitPrice}
-          inputMode="decimal"
-          placeholder="0,00"
-          onChange={(event) => onChange({ unitPrice: event.target.value })}
-        />
-        <div className="ds-form-grid__wide">
-          <TextAreaField
-            label={`Descrição do item ${index + 1} (opcional)`}
-            value={row.description}
-            rows={2}
-            maxLength={2000}
-            onChange={(event) => onChange({ description: event.target.value })}
-          />
-        </div>
-      </div>
-    </li>
-  )
-}
 
 /**
  * Formulário da proposta (cabeçalho + itens). Devolve o rascunho já em tipos do domínio; a validação e o
@@ -143,10 +16,12 @@ function ItemRow({
 export function ProposalEditor({
   initial,
   clients,
+  templates,
   onSubmit,
 }: {
   initial: ProposalDraft
   clients: readonly ClientOption[]
+  templates: readonly ProposalTemplate[]
   onSubmit: (draft: ProposalDraft, send: boolean) => Promise<string | null>
 }) {
   const [draft, setDraft] = useState(initial)
@@ -160,13 +35,7 @@ export function ProposalEditor({
   const set = (patch: Partial<ProposalDraft>) => setDraft((current) => ({ ...current, ...patch }))
 
   const choices = clients.filter((client) => !client.archived || client.id === draft.clientId)
-  const totals = useMemo(() => {
-    const items = rows.flatMap((row) => {
-      const parsed = itemFromInput(row)
-      return parsed.ok && Number.isFinite(parsed.value.quantity) ? [parsed.value] : []
-    })
-    return proposalTotals(items, parseMoneyToCents(discount) ?? 0)
-  }, [rows, discount])
+  const totals = useMemo(() => totalsOf(rows, discount), [rows, discount])
 
   async function submit(send: boolean) {
     setError(null)
@@ -224,7 +93,7 @@ export function ProposalEditor({
           </div>
           <div className="ds-form-grid__wide">
             <TextAreaField
-              label="Escopo e contexto"
+              label="Objetivo e escopo"
               value={draft.summary}
               rows={5}
               maxLength={5000}
@@ -242,7 +111,7 @@ export function ProposalEditor({
         )}
         <ol className="pr-items">
           {rows.map((row, index) => (
-            <ItemRow
+            <ProposalItemRow
               key={row.key}
               index={index}
               row={row}
@@ -257,6 +126,14 @@ export function ProposalEditor({
           </Button>
         </div>
       </Card>
+
+      <ProposalTextSection
+        draft={draft}
+        templates={templates}
+        onBodyChange={(body) => set({ body })}
+        onError={setError}
+        onNotice={setNotice}
+      />
 
       <Card className="pr-section">
         <h2>Condições</h2>
@@ -287,28 +164,13 @@ export function ProposalEditor({
             />
           </div>
         </div>
-        <dl className="pr-totals" aria-label="Resumo de valores">
-          <div>
-            <dt>Valor inicial</dt>
-            <dd>{formatCents(totals.upfrontCents)}</dd>
-          </div>
-          {totals.discountCents > 0 && (
-            <div>
-              <dt>Desconto</dt>
-              <dd>− {formatCents(totals.discountCents)}</dd>
-            </div>
-          )}
-          <div className="pr-totals__total">
-            <dt>Total inicial</dt>
-            <dd>{formatCents(totals.totalCents)}</dd>
-          </div>
-          {totals.monthlyCents > 0 && (
-            <div>
-              <dt>Recorrente</dt>
-              <dd>{formatCents(totals.monthlyCents)}/mês</dd>
-            </div>
-          )}
-        </dl>
+        {rows.some((row) => row.alternative) && (
+          <p className="ds-muted">
+            Os planos alternativos não entram na soma abaixo: o cliente escolhe um e o valor passa a valer na
+            aprovação.
+          </p>
+        )}
+        <ProposalTotalsSummary totals={totals} />
       </Card>
 
       {error && <Alert tone="danger">{error}</Alert>}

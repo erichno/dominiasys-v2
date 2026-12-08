@@ -1,6 +1,6 @@
 -- Testes dos quadros no banco (pgTAP): npm run db:test
 begin;
-select plan(32);
+select plan(40);
 
 -- Independe de dados existentes: limpa dentro da transação (revertida no rollback).
 set local session_replication_role = replica;
@@ -124,6 +124,33 @@ select is((select count(*)::int from public.board_people()), 3, 'pessoas atribu�
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b4","role":"authenticated"}', true);
 select is((select count(*)::int from public.boards), 0, 'sem acesso não lista quadros');
 select is((select count(*)::int from public.board_people()), 0, 'sem acesso não lista pessoas');
+
+-- Importar lista como cards (create_cards_bulk) ---------------------------------------------------------
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
+
+select is((select count(*)::int from public.create_cards_bulk('10000000-0000-0000-0000-000000000002', $$[
+  {"column_id":"20000000-0000-0000-0000-000000000003","title":"  Revisar proposta ","description":"Ver o escopo","priority":"high","due_date":"2026-12-20","assignee_ids":["00000000-0000-0000-0000-0000000000b2"]},
+  {"column_id":"20000000-0000-0000-0000-000000000003","title":"Enviar contrato"}
+]$$::jsonb)), 2, 'cria os cards da lista de uma vez');
+select is((select max(card_number) - min(card_number) from public.cards where title in ('Revisar proposta', 'Enviar contrato')),
+  1, 'os cards importados recebem números seguidos do quadro');
+select is((select concat_ws('|', title, priority, due_date, description) from public.cards where title = 'Revisar proposta'),
+  'Revisar proposta|high|2026-12-20|Ver o escopo', 'título aparado e campos gravados');
+select is((select count(*)::int from public.card_assignees a join public.cards c on c.id = a.card_id
+  where c.title = 'Revisar proposta' and a.user_id = '00000000-0000-0000-0000-0000000000b2'), 1, 'responsável gravado');
+select is((select (select position from public.cards where title = 'Enviar contrato') > (select position from public.cards where title = 'Revisar proposta')),
+  true, 'cada card entra no fim da coluna, na ordem da lista');
+
+select throws_ok($$select * from public.create_cards_bulk('10000000-0000-0000-0000-000000000002', '[
+  {"column_id":"20000000-0000-0000-0000-000000000003","title":"Vale"},
+  {"column_id":"20000000-0000-0000-0000-000000000003","title":"Não vale","priority":"altíssima"}]'::jsonb)$$,
+  '23514', null, 'um item inválido derruba a lista inteira');
+select is((select count(*)::int from public.cards where title = 'Vale'), 0, 'e nada entra pela metade');
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b3","role":"authenticated"}', true);
+select throws_ok($$select * from public.create_cards_bulk('10000000-0000-0000-0000-000000000002', '[
+  {"column_id":"20000000-0000-0000-0000-000000000003","title":"Leitor"}]'::jsonb)$$,
+  '42501', null, 'quem só vê não importa cards');
 
 reset role;
 

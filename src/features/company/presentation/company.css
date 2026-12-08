@@ -1,0 +1,7 @@
+.co-section {
+  display: grid;
+  gap: 1rem;
+}
+.co-section h2 {
+  font-size: 1.05rem;
+}

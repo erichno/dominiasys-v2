@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,8 +8,13 @@ import { ContractsProvider } from './ContractsProvider'
 import ContractsPage from './ContractsPage'
 import NewContractPage from './NewContractPage'
 import TemplatesPage from './TemplatesPage'
-import { contract, createFakeContracts, template } from '../testing/fakes'
+import { companySnapshot, contract, createFakeContracts, template } from '../testing/fakes'
+import { DEVELOPMENT_CONTRACT } from '../domain/starter-template'
 import { AuthProvider, ProtectedRoute } from '@/features/access-control'
+import { AiCenterProvider } from '@/features/ai-center'
+import { createFakeAiCenter, sampleCenter } from '@/features/ai-center/testing/fakes'
+import { TemplateAssistantProvider } from '@/features/template-assistant'
+import { createFakeTemplateAssistant } from '@/features/template-assistant/testing/fakes'
 import {
   accessContext,
   FakeAccessRepository,
@@ -37,7 +42,21 @@ const CONTRACTS = [
   }),
 ]
 
-function renderAt(path: string, level: 1 | 2 = 2, options: Parameters<typeof createFakeContracts>[0] = {}) {
+/** Central de IA com um modelo no uso padrão (a IA atende) ou sem nenhum. */
+const aiCenter = (available: boolean) =>
+  createFakeAiCenter(
+    sampleCenter({
+      assignments: available ? [{ purpose: 'padrao', model: { provider: 'openai', modelId: 'gpt-a' } }] : [],
+    }),
+  ).services
+
+function renderAt(
+  path: string,
+  level: 1 | 2 = 2,
+  options: Parameters<typeof createFakeContracts>[0] = {},
+  aiAvailable = true,
+) {
+  const assistant = createFakeTemplateAssistant()
   const fake = createFakeContracts({
     contracts: CONTRACTS,
     clients: [
@@ -52,21 +71,25 @@ function renderAt(path: string, level: 1 | 2 = 2, options: Parameters<typeof cre
   })
   render(
     <AuthProvider services={access.services}>
-      <ContractsProvider services={fake.services}>
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route element={<ProtectedRoute />}>
-              <Route path="/painel/contratos" element={<ContractsPage />} />
-              <Route path="/painel/contratos/novo" element={<NewContractPage />} />
-              <Route path="/painel/contratos/modelos" element={<TemplatesPage />} />
-              <Route path="/painel/contratos/:id" element={<ContractPage />} />
-            </Route>
-          </Routes>
-        </MemoryRouter>
-      </ContractsProvider>
+      <AiCenterProvider services={aiCenter(aiAvailable)}>
+        <TemplateAssistantProvider services={assistant.services}>
+          <ContractsProvider services={fake.services}>
+            <MemoryRouter initialEntries={[path]}>
+              <Routes>
+                <Route element={<ProtectedRoute />}>
+                  <Route path="/painel/contratos" element={<ContractsPage />} />
+                  <Route path="/painel/contratos/novo" element={<NewContractPage />} />
+                  <Route path="/painel/contratos/modelos" element={<TemplatesPage />} />
+                  <Route path="/painel/contratos/:id" element={<ContractPage />} />
+                </Route>
+              </Routes>
+            </MemoryRouter>
+          </ContractsProvider>
+        </TemplateAssistantProvider>
+      </AiCenterProvider>
     </AuthProvider>,
   )
-  return fake
+  return { ...fake, assistant }
 }
 
 beforeEach(() => {
@@ -129,6 +152,57 @@ describe('novo contrato', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Gerar contrato' }))
     await waitFor(() =>
       expect(fake.contracts.created[0]).toMatchObject({ proposalId: null, clientId: 'client-1' }),
+    )
+  })
+
+  it('pede os dados do modelo: parâmetros com padrão, marcos e parcelas', async () => {
+    const fake = renderAt('/painel/contratos/novo?proposta=prop-1', 2, {
+      company: companySnapshot({ city: 'Campinas' }),
+      templates: [template({ body: DEVELOPMENT_CONTRACT.body })],
+    })
+    expect(await screen.findByLabelText('Dias de garantia corretiva')).toHaveValue('60')
+    expect(screen.getByLabelText('Cidade do foro')).toHaveValue('Campinas')
+    await userEvent.type(screen.getByLabelText('Horas estimadas'), '120')
+    await userEvent.type(screen.getByLabelText('Marco 1 — nome'), 'Fundação')
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar marco' }))
+    expect(screen.getByLabelText('Marco 2 — nome')).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText('Quantidade de parcelas'))
+    await userEvent.type(screen.getByLabelText('Quantidade de parcelas'), '3')
+    await userEvent.click(screen.getByRole('button', { name: 'Gerar contrato' }))
+    expect(await screen.findByText('Informe o primeiro vencimento das parcelas.')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Primeiro vencimento'), '2027-02-10')
+    await userEvent.click(screen.getByRole('button', { name: 'Gerar contrato' }))
+    await waitFor(() => expect(fake.contracts.created).toHaveLength(1))
+    const body = fake.contracts.created[0]?.body ?? ''
+    expect(body).toContain('Fundação')
+    expect(body).toContain('120 (cento e vinte)')
+    expect(body).toContain('Campinas')
+    expect(body).toContain('10/02/2027')
+  })
+
+  it('contrato avulso aceita o valor total; valor inválido é recusado', async () => {
+    const fake = renderAt('/painel/contratos/novo', 2, {
+      templates: [template({ body: 'Total {{proposta_valor_total}}' })],
+    })
+    await userEvent.click(await screen.findByLabelText('Contrato avulso (só o cliente)'))
+    await userEvent.selectOptions(screen.getByLabelText('Cliente'), 'client-1')
+    await userEvent.type(screen.getByLabelText('Valor total (R$)'), 'abc')
+    await userEvent.click(screen.getByRole('button', { name: 'Gerar contrato' }))
+    expect(await screen.findByText(/Valor total inválido/)).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText('Valor total (R$)'))
+    await userEvent.type(screen.getByLabelText('Valor total (R$)'), '1.500,00')
+    await userEvent.click(screen.getByRole('button', { name: 'Gerar contrato' }))
+    await waitFor(() => expect(fake.contracts.created[0]?.body).toBe('Total R$ 1.500,00'))
+  })
+
+  it('avisa quando faltam dados da Domínia e leva ao perfil da empresa', async () => {
+    renderAt('/painel/contratos/novo?proposta=prop-1', 2, {
+      company: companySnapshot({ legalName: '', document: '' }),
+    })
+    expect(await screen.findByText(/Faltam dados da Domínia/)).toHaveTextContent('razão social, CNPJ')
+    expect(screen.getByRole('link', { name: 'Completar o perfil' })).toHaveAttribute(
+      'href',
+      '/painel/empresa',
     )
   })
 
@@ -251,15 +325,15 @@ describe('modelos', () => {
   it('novo modelo: parte do texto pronto, insere variável e recusa variável desconhecida', async () => {
     const fake = renderAt('/painel/contratos/modelos')
     await userEvent.click(await screen.findByRole('button', { name: 'Novo modelo' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Partir do modelo pronto' }))
-    expect(screen.getByLabelText('Nome do modelo')).toHaveValue('Prestação de serviços de tecnologia')
+    await userEvent.click(screen.getByRole('button', { name: DEVELOPMENT_CONTRACT.name }))
+    expect(screen.getByLabelText('Nome do modelo')).toHaveValue(DEVELOPMENT_CONTRACT.name)
     expect((screen.getByLabelText('Texto do modelo') as HTMLTextAreaElement).value).toContain(
       '{{cliente_nome}}',
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Criar modelo' }))
     await waitFor(() =>
-      expect(fake.templates.calls).toContain('templates.create:Prestação de serviços de tecnologia'),
+      expect(fake.templates.calls).toContain(`templates.create:${DEVELOPMENT_CONTRACT.name}`),
     )
   })
 
@@ -277,7 +351,128 @@ describe('modelos', () => {
   it('clicar numa variável insere no texto', async () => {
     renderAt('/painel/contratos/modelos')
     await userEvent.click(await screen.findByRole('button', { name: 'Novo modelo' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Nome do cliente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Nome ou razão social do cliente' }))
     expect(screen.getByLabelText('Texto do modelo')).toHaveValue('{{cliente_nome}}')
+  })
+
+  describe('destaque das marcações', () => {
+    async function openNew() {
+      const fake = renderAt('/painel/contratos/modelos')
+      await userEvent.click(await screen.findByRole('button', { name: 'Novo modelo' }))
+      return fake
+    }
+
+    it('liga e desliga o destaque, e lista as marcações do texto', async () => {
+      await openNew()
+      const toggle = screen.getByRole('button', { name: 'Destacar marcações' })
+      expect(toggle).toBeDisabled()
+      await userEvent.click(screen.getByLabelText('Texto do modelo'))
+      await userEvent.paste('Para {{cliente_nome}} e {{param_hora_adicional}} [preencher: prazo]')
+      await userEvent.click(toggle)
+
+      expect(screen.getByRole('button', { name: 'Ocultar destaques' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      const legend = screen.getByRole('region', { name: 'Marcações do texto' })
+      expect(within(legend).getByText('3 marcações no texto.')).toBeInTheDocument()
+      const marks = Array.from(document.querySelectorAll('.ds-tagarea mark')).map((m) => [
+        m.className,
+        m.textContent,
+      ])
+      expect(marks).toEqual([
+        ['ds-tag ds-tag--variavel', '{{cliente_nome}}'],
+        ['ds-tag ds-tag--parametro', '{{param_hora_adicional}}'],
+        ['ds-tag ds-tag--pendente', '[preencher: prazo]'],
+      ])
+
+      await userEvent.click(screen.getByRole('button', { name: 'Ocultar destaques' }))
+      expect(screen.queryByRole('region', { name: 'Marcações do texto' })).not.toBeInTheDocument()
+      expect(document.querySelector('.ds-tagarea')).not.toHaveClass('ds-tagarea--on')
+    })
+
+    it('aponta a marcação que não existe', async () => {
+      await openNew()
+      await userEvent.click(screen.getByLabelText('Texto do modelo'))
+      await userEvent.paste('Olá {{cliente_nme}}')
+      await userEvent.click(screen.getByRole('button', { name: 'Destacar marcações' }))
+      const legend = screen.getByRole('region', { name: 'Marcações do texto' })
+      expect(within(legend).getByRole('alert')).toHaveTextContent('{{cliente_nme}}')
+      expect(document.querySelector('.ds-tagarea .ds-tag--desconhecida')).toHaveTextContent('{{cliente_nme}}')
+    })
+  })
+
+  describe('criar a partir de um PDF', () => {
+    const pdf = () => new File(['%PDF'], 'contrato-acme.pdf', { type: 'application/pdf' })
+    const open = () => screen.findByRole('button', { name: 'Criar a partir de um PDF com IA' })
+    const upload = () => userEvent.upload(screen.getByLabelText('Arquivo (PDF ou .txt)'), pdf())
+
+    async function importPdf(aiAvailable = true) {
+      const fake = renderAt('/painel/contratos/modelos', 2, {}, aiAvailable)
+      await userEvent.click(await screen.findByRole('button', { name: 'Novo modelo' }))
+      return fake
+    }
+
+    it('lê o PDF, pede o modelo à IA, mostra a revisão e aplica no editor com o destaque ligado', async () => {
+      const fake = await importPdf()
+      await userEvent.click(await open())
+      await upload()
+      expect(
+        await screen.findByText('Texto extraído de contrato-acme.pdf. Confira abaixo.'),
+      ).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Criar modelo com IA' }))
+      expect(
+        await screen.findByRole('heading', { name: 'Modelo sugerido: Prestação de serviços' }),
+      ).toBeInTheDocument()
+      expect(screen.getByText('Prazo de garantia ficou fixo.')).toBeInTheDocument()
+      expect(fake.assistant.gateway.calls[0]).toMatchObject({ kind: 'contrato' })
+      expect(fake.assistant.gateway.calls[0]?.text).toContain('Foro de Curitiba')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Usar este modelo no editor' }))
+      expect(screen.getByLabelText('Nome do modelo')).toHaveValue('Prestação de serviços')
+      expect((screen.getByLabelText('Texto do modelo') as HTMLTextAreaElement).value).toContain(
+        '{{cliente_nome}}',
+      )
+      expect(screen.getByRole('button', { name: 'Ocultar destaques' })).toBeInTheDocument()
+      expect(screen.queryByText('Criar o modelo a partir de um PDF')).not.toBeInTheDocument()
+    })
+
+    it('não troca o nome que a pessoa já digitou', async () => {
+      await importPdf()
+      await userEvent.type(screen.getByLabelText('Nome do modelo'), 'Meu nome')
+      await userEvent.click(await open())
+      await upload()
+      await userEvent.click(await screen.findByRole('button', { name: 'Criar modelo com IA' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Usar este modelo no editor' }))
+      expect(screen.getByLabelText('Nome do modelo')).toHaveValue('Meu nome')
+    })
+
+    it('mostra o erro de leitura e o da IA, e aceita o texto colado', async () => {
+      const fake = await importPdf()
+      await userEvent.click(await open())
+      fake.assistant.reader.fail = true
+      await upload()
+      expect(await screen.findByText('Não consegui ler este PDF.')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByLabelText('Texto do contrato'))
+      await userEvent.paste(
+        'Contrato entre Acme Ltda e a Domínia, no valor de R$ 5.000,00, foro de Curitiba.',
+      )
+      fake.assistant.gateway.result = {
+        ok: false,
+        error: { code: 'http-422', message: 'A IA não devolveu o modelo completo.' },
+      }
+      await userEvent.click(screen.getByRole('button', { name: 'Criar modelo com IA' }))
+      expect(await screen.findByText('A IA não devolveu o modelo completo.')).toBeInTheDocument()
+    })
+
+    it('sem modelo de IA escolhido na Central, explica o que fazer em vez do botão', async () => {
+      await importPdf(false)
+      expect(await screen.findByText(/peça ao administrador que escolha um modelo de IA/)).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Criar a partir de um PDF com IA' }),
+      ).not.toBeInTheDocument()
+    })
   })
 })

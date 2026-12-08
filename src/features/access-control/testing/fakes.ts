@@ -6,14 +6,14 @@ import { createTeamUseCases } from '../application/team-use-cases'
 import type { AccessRepository, AuthGateway, AuthSession, TeamGateway } from '../application/ports'
 import type { AccessContext } from '../domain/access-context'
 import { AccessPolicy } from '../domain/access-policy'
-import type { Role } from '../domain/role'
+import type { ProfileRole } from '../domain/role'
 import type { TeamMember } from '../domain/team-member'
 import { ok, okVoid, type Result } from '@/shared/kernel/result'
 
 export const session = (userId = 'user-1'): AuthSession => ({ userId, email: `${userId}@dominia.test` })
 
 export function accessContext(
-  role: Role,
+  role: ProfileRole,
   levels: Record<string, number> = {},
   overrides: { active?: boolean } = {},
 ): AccessContext {

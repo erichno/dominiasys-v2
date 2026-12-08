@@ -1,6 +1,7 @@
-import type { ClientDirectory, ProposalRepository } from '../application/ports'
+import type { ClientDirectory, ProposalRepository, ProposalSources } from '../application/ports'
 import type { ClientOption, Proposal, ProposalDraft, ProposalStatus } from '../domain/proposal'
 import {
+  itemIdAt,
   PROPOSAL_COLUMNS,
   toClientOption,
   toProposal,
@@ -9,11 +10,17 @@ import {
   type ClientOptionRow,
   type ProposalRow,
 } from './rows'
+import {
+  clientFromJson,
+  companyFromJson,
+  type ClientSnapshot,
+  type CompanySnapshot,
+} from '@/shared/kernel/party-values'
 import { fromQuery, fromWrite, readAll } from '@/shared/infrastructure/postgrest'
 import type { SupabaseClient } from '@/shared/infrastructure/supabase-client'
 import { appError, err, ok, type Result } from '@/shared/kernel/result'
 
-export class SupabaseProposalRepository implements ProposalRepository, ClientDirectory {
+export class SupabaseProposalRepository implements ProposalRepository, ClientDirectory, ProposalSources {
   private readonly client: SupabaseClient
 
   constructor(client: SupabaseClient) {
@@ -58,6 +65,21 @@ export class SupabaseProposalRepository implements ProposalRepository, ClientDir
     return fromWrite(await this.client.from('proposals').update(changes).eq('id', id).select('id'))
   }
 
+  async approve(id: string, decisionNote: string, chosenPosition: number | null): Promise<Result<void>> {
+    let chosenItemId: string | null = null
+    if (chosenPosition !== null) {
+      const found = fromQuery(
+        await this.client.from('proposals').select(PROPOSAL_COLUMNS).eq('id', id).maybeSingle<ProposalRow>(),
+      )
+      if (!found.ok) return found
+      chosenItemId = found.value ? itemIdAt(found.value.proposal_items, chosenPosition) : null
+      if (chosenItemId === null)
+        return err(appError('plan-required', 'Escolha qual plano o cliente aprovou.'))
+    }
+    const changes = { status: 'aprovada', decision_note: decisionNote, chosen_item_id: chosenItemId }
+    return fromWrite(await this.client.from('proposals').update(changes).eq('id', id).select('id'))
+  }
+
   async remove(id: string): Promise<Result<void>> {
     return fromWrite(await this.client.from('proposals').delete().eq('id', id).select('id'))
   }
@@ -66,5 +88,20 @@ export class SupabaseProposalRepository implements ProposalRepository, ClientDir
     const { data, error } = await this.client.rpc('client_options')
     const rows = fromQuery({ data: data as ClientOptionRow[] | null, error })
     return rows.ok ? ok(rows.value.map(toClientOption)) : rows
+  }
+
+  async clientSnapshot(id: string): Promise<Result<ClientSnapshot>> {
+    const { data, error } = await this.client.rpc('proposal_client', { p_client: id })
+    const json = fromQuery({ data: data as Record<string, unknown> | null, error })
+    if (!json.ok) return json
+    return json.value
+      ? ok(clientFromJson(json.value))
+      : err(appError('client-not-found', 'Cliente não encontrado.'))
+  }
+
+  async companySnapshot(): Promise<Result<CompanySnapshot>> {
+    const { data, error } = await this.client.rpc('company_for_documents')
+    const json = fromQuery({ data: data as Record<string, unknown> | null, error })
+    return json.ok ? ok(companyFromJson(json.value ?? {})) : json
   }
 }

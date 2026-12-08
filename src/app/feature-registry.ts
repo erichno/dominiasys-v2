@@ -2,6 +2,7 @@ import { accessControlManifest } from '@/features/access-control'
 import { aiCenterManifest } from '@/features/ai-center'
 import { boardsManifest } from '@/features/boards'
 import { clientsManifest } from '@/features/clients'
+import { companyManifest } from '@/features/company'
 import { contractsManifest } from '@/features/contracts'
 import { financeManifest } from '@/features/finance'
 import { proposalsManifest } from '@/features/proposals'
@@ -18,6 +19,7 @@ export const featureManifests: readonly FeatureManifest[] = [
   clientsManifest,
   proposalsManifest,
   contractsManifest,
+  companyManifest,
   financeManifest,
   ...businessLineManifests,
   accessControlManifest,

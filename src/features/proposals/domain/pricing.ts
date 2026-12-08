@@ -13,10 +13,31 @@ export interface ProposalTotals {
 
 export const itemTotalCents = (item: ProposalItem): number => Math.round(item.quantity * item.unitCents)
 
-export function proposalTotals(items: readonly ProposalItem[], discountCents: number): ProposalTotals {
+/** Itens fixos e planos alternativos, cada um com a posição que tem na proposta. */
+export function splitPlans(items: readonly ProposalItem[]): {
+  fixed: { item: ProposalItem; index: number }[]
+  plans: { item: ProposalItem; index: number }[]
+} {
+  const entries = items.map((item, index) => ({ item, index }))
+  return {
+    fixed: entries.filter((entry) => !entry.item.alternative),
+    plans: entries.filter((entry) => entry.item.alternative),
+  }
+}
+
+/**
+ * Totais da proposta. Planos alternativos só entram na soma quando um deles foi escolhido (`chosenPosition`);
+ * antes disso a proposta soma só os itens fixos.
+ */
+export function proposalTotals(
+  items: readonly ProposalItem[],
+  discountCents: number,
+  chosenPosition: number | null = null,
+): ProposalTotals {
   let upfront = 0
   let monthly = 0
-  for (const item of items) {
+  for (const [index, item] of items.entries()) {
+    if (item.alternative && index !== chosenPosition) continue
     if (item.billing === 'mensal') monthly += itemTotalCents(item)
     else upfront += itemTotalCents(item)
   }
