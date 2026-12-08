@@ -4067,3 +4067,13 @@ button.fin-cost-row:hover {
 .fin-tax .form-alert {
   margin: 0 0 10px;
 }
+
+.fin-proj-row {
+  cursor: default;
+}
+
+.fin-proj-desc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

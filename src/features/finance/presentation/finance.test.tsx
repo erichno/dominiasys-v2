@@ -89,3 +89,78 @@ describe('Início do painel — a pagar no mês', () => {
     await screen.findByText(/Nenhum pagamento pendente ou programado/)
   })
 })
+
+describe('Projetar um lançamento nos próximos meses', () => {
+  it('contrato em 5x: projeta as 4 parcelas seguintes e numera o original', async () => {
+    const today = todayIso()
+    const base = emptyFinData()
+    const data: FinData = {
+      ...base,
+      accounts: [
+        {
+          id: 'acc',
+          name: 'Conta PJ',
+          kind: 'conta',
+          last4: null,
+          opening_balance_cents: 0,
+          opening_date: '2020-01-01',
+          closing_day: null,
+          due_day: null,
+          limit_cents: null,
+          color: null,
+          position: 0,
+          archived_at: null,
+        },
+      ],
+      categories: [
+        {
+          id: 'cat',
+          kind: 'entrada',
+          name: 'Consulting',
+          counts_revenue: true,
+          settles_card: false,
+          is_aporte: false,
+          is_extra: false,
+          counts_payroll: false,
+          cost_nature: null,
+          cost_fixed_bps: null,
+          position: 0,
+          archived_at: null,
+        },
+      ],
+      entries: [
+        {
+          id: 'e1',
+          kind: 'entrada',
+          description: 'Contrato Acme',
+          amount_cents: 200000,
+          entry_date: today,
+          status: 'recebido',
+          category_id: 'cat',
+          account_id: 'acc',
+          payment_method: null,
+          installment_no: null,
+          installments_total: null,
+          invoice_issued: null,
+          personal: false,
+          notes: null,
+          source_kind: null,
+          source_ref: null,
+        },
+      ],
+    }
+    const fake = renderWith(<FinancePage />, data)
+    await userEvent.click(await screen.findByRole('tab', { name: 'Lançamentos' }))
+    await userEvent.click(await screen.findByTitle('Editar lançamento'))
+    await userEvent.click(screen.getByRole('button', { name: 'Projetar…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Projetar lançamento' })
+    await userEvent.clear(within(dialog).getByLabelText(/Quantas vezes/))
+    await userEvent.type(within(dialog).getByLabelText(/Quantas vezes/), '4')
+    await userEvent.click(within(dialog).getByLabelText(/Numerar como parcelas/))
+    expect(within(dialog).getByText('Contrato Acme (5/5)')).toBeTruthy()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Projetar 4' }))
+    await waitFor(() => expect(fake.calls).toContain('createEntries:4'))
+    expect(fake.calls).toContain('saveEntry:Contrato Acme (1/5)')
+    expect(fake.data.entries.filter((e) => e.status === 'a_receber')).toHaveLength(4)
+  })
+})

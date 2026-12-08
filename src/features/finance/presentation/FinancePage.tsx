@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAccess } from '@/features/access-control'
-import { mkYm, monthName, monthShort, parseYm, todayIso, type FinData } from '../domain/finance'
+import {
+  mkYm,
+  monthName,
+  monthShort,
+  parseYm,
+  todayIso,
+  type FinData,
+  type FinEntry,
+} from '../domain/finance'
 import { Annual } from './Annual'
 import { Cards } from './Cards'
 import { Costs } from './Costs'
@@ -10,6 +18,7 @@ import { Entries } from './Entries'
 import { Funds } from './Funds'
 import { Goals } from './Goals'
 import { Overview } from './Overview'
+import { ProjectDrawer } from './ProjectDrawer'
 import { Onboarding, Registers } from './Registers'
 import { Statements } from './Statements'
 import type { Ctx, EntryTarget, TabKey } from './shared'
@@ -41,6 +50,7 @@ function View() {
   const [version, setVersion] = useState(0)
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const [entryTarget, setEntryTarget] = useState<EntryTarget | null>(null)
+  const [projecting, setProjecting] = useState<FinEntry | null>(null)
   const reload = useCallback(() => setVersion((v) => v + 1), [])
   const notify = useCallback((kind: 'ok' | 'error', text: string) => setStatus({ kind, text }), [])
 
@@ -220,6 +230,19 @@ function View() {
           reload={reload}
           goto={goto}
           onClose={() => setEntryTarget(null)}
+          onProject={(e) => {
+            setEntryTarget(null)
+            setProjecting(e)
+          }}
+        />
+      )}
+      {ctx && projecting && (
+        <ProjectDrawer
+          data={ctx.data}
+          entry={projecting}
+          notify={notify}
+          reload={reload}
+          onClose={() => setProjecting(null)}
         />
       )}
     </>

@@ -14,6 +14,7 @@ import {
   type EntryKind,
   type EntryStatus,
   type FinData,
+  type FinEntry,
   type RoleOverride,
 } from '../domain/finance'
 import { findSimilarEntry } from '../domain/text-import'
@@ -30,6 +31,8 @@ type Props = {
   reload: () => void
   onClose: () => void
   goto: (t: TabKey) => void
+  /** Abre a projeção (copiar nos próximos meses) a partir deste lançamento já salvo. */
+  onProject?: (entry: FinEntry) => void
 }
 
 const defaultDate = (ym: string) => {
@@ -37,7 +40,7 @@ const defaultDate = (ym: string) => {
   return t.startsWith(ym) ? t : `${ym}-01`
 }
 
-export function EntryDrawer({ data, ym, target, notify, reload, onClose, goto }: Props) {
+export function EntryDrawer({ data, ym, target, notify, reload, onClose, goto, onProject }: Props) {
   const fin = useFinance()
   const { entry, preset } = target
   const editing = !!entry
@@ -196,6 +199,17 @@ export function EntryDrawer({ data, ym, target, notify, reload, onClose, goto }:
               disabled={busy}
             >
               Apagar
+            </button>
+          )}
+          {editing && onProject && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => onProject(entry)}
+              disabled={busy}
+              title="Copiar este lançamento para os próximos meses ou anos (parcelas, contas fixas, renovações)"
+            >
+              Projetar…
             </button>
           )}
           <span className="fin-spacer" />

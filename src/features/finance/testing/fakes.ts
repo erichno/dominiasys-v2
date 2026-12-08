@@ -85,6 +85,11 @@ export function createFakeRepository(initial: FinData = emptyFinData()) {
         )
       else data.entries.push({ ...rest, id: id('e'), source_kind: null, source_ref: null } as FinEntry)
     },
+    async createEntries(list: EntryInput[]) {
+      calls.push(`createEntries:${list.length}`)
+      for (const { id: _id, ...rest } of list)
+        data.entries.push({ ...rest, id: id('e'), source_kind: null, source_ref: null } as FinEntry)
+    },
     async setEntryStatus(entryId, status) {
       calls.push(`setEntryStatus:${entryId}:${status}`)
       data.entries.find((e) => e.id === entryId)!.status = status
