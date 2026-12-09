@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import FinancePage from './FinancePage'
 import { FinanceProvider } from './FinanceProvider'
 import HomePayments from './HomePayments'
+import { setValuesHidden } from '@/shared/kernel/privacy'
 import { todayIso, type FinData } from '../domain/finance'
 import { createFakeFinance, emptyFinData } from '../testing/fakes'
 
@@ -41,6 +42,43 @@ describe('Finanças — primeiro acesso', () => {
 })
 
 describe('Início do painel — a pagar no mês', () => {
+  it('esconde os valores quando a pessoa pede para ocultar', async () => {
+    const today = todayIso()
+    const data = {
+      ...emptyFinData(),
+      accounts: [
+        {
+          id: 'acc',
+          name: 'Conta PJ',
+          kind: 'conta',
+          opening_balance_cents: 0,
+          opening_date: '2020-01-01',
+          position: 0,
+        },
+      ],
+      entries: [
+        {
+          id: 'e1',
+          kind: 'saida',
+          description: 'Aluguel escritório',
+          amount_cents: 350000,
+          entry_date: today,
+          status: 'em_aberto',
+          account_id: 'acc',
+          personal: false,
+        },
+      ],
+    } as unknown as FinData
+    renderWith(<HomePayments />, data)
+    await screen.findByText('Aluguel escritório')
+    expect(screen.getAllByText(/3\.500,00/).length).toBeGreaterThan(0)
+    act(() => setValuesHidden(true))
+    expect(screen.queryByText(/3\.500,00/)).toBeNull()
+    expect(screen.getAllByText('R$ ••••••').length).toBeGreaterThan(0)
+    expect(screen.getByText('Aluguel escritório')).toBeTruthy()
+    act(() => setValuesHidden(false))
+  })
+
   it('lista o que falta pagar e marca como pago ali mesmo', async () => {
     const today = todayIso()
     const data: FinData = {

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useValuesPrivacy } from '@/shared/kernel/privacy'
 import { brl, dayMonthBr, monthLabel, todayIso } from '../domain/finance'
 import { useFinance } from './finance-context'
 import { useHomeFinance } from './home-store'
@@ -6,6 +7,7 @@ import { useHomeFinance } from './home-store'
 /** Home do painel · coluna lateral: o que entrou de clientes e o que a empresa pagou no mês. */
 export default function HomeMonth() {
   const fin = useFinance()
+  const { mask } = useValuesPrivacy()
   const { loaded, error, paid, due, received, receivedError, retry } = useHomeFinance()
   const today = todayIso()
   const paidTotal = paid.reduce((a, p) => a + p.amount_cents, 0)
@@ -29,7 +31,7 @@ export default function HomeMonth() {
             {fin.receiptsAvailable && (
               <div className="dash-tile">
                 <span>Recebidos de clientes</span>
-                <strong>{received ? brl(received.total_cents) : loaded ? '—' : '–'}</strong>
+                <strong>{received ? mask(brl(received.total_cents)) : loaded ? '—' : '–'}</strong>
                 {receivedError ? (
                   <small className="is-error">{receivedError}</small>
                 ) : (
@@ -45,7 +47,7 @@ export default function HomeMonth() {
             )}
             <div className="dash-tile">
               <span>Pagos pela empresa</span>
-              <strong>{loaded ? brl(paidTotal) : '–'}</strong>
+              <strong>{loaded ? mask(brl(paidTotal)) : '–'}</strong>
               <small>
                 {loaded
                   ? `${paid.length} de ${monthTotal} conta${monthTotal === 1 ? '' : 's'} do mês`
@@ -70,7 +72,7 @@ export default function HomeMonth() {
                 {p.description}
                 <small>{dayMonthBr(p.entry_date)}</small>
               </span>
-              <b>{brl(p.amount_cents)}</b>
+              <b>{mask(brl(p.amount_cents))}</b>
             </div>
           ))}
           {loaded && paid.length === 0 && (

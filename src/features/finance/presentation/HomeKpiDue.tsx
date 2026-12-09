@@ -1,10 +1,12 @@
 import { Link } from 'react-router-dom'
+import { useValuesPrivacy } from '@/shared/kernel/privacy'
 import { brl, dayMonthBr, todayIso } from '../domain/finance'
 import { useHomeFinance } from './home-store'
 
 /** Home do painel · faixa de números: quanto falta pagar no mês (inclui vencidos de meses anteriores). */
 export default function HomeKpiDue() {
   const { loaded, error, due, retry } = useHomeFinance()
+  const { mask } = useValuesPrivacy()
   const today = todayIso()
   const total = due.reduce((a, p) => a + p.amount_cents, 0)
   const next =
@@ -20,7 +22,7 @@ export default function HomeKpiDue() {
           className="dash-kpi-link"
           aria-label="Abrir os pagamentos do mês em Finanças"
         >
-          <span className="dash-kpi-value">{loaded ? brl(total) : '–'}</span>
+          <span className="dash-kpi-value">{loaded ? mask(brl(total)) : '–'}</span>
         </Link>
       )}
       {error ? (

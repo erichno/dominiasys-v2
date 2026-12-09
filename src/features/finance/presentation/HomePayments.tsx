@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAccess } from '@/features/access-control'
+import { useValuesPrivacy } from '@/shared/kernel/privacy'
 import { brl, dayMonthBr, monthLabel, todayIso, type DuePayment } from '../domain/finance'
 import { useHomeFinance } from './home-store'
 
@@ -13,6 +14,7 @@ const LIMIT = 6
 export default function HomePayments() {
   const { policy } = useAccess()
   const canEdit = policy.can('financas', 2)
+  const { mask } = useValuesPrivacy()
   const { loaded, error, due, retry, payHomeEntry } = useHomeFinance()
   const [busyId, setBusyId] = useState<string | null>(null)
   const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null)
@@ -40,7 +42,7 @@ export default function HomePayments() {
     <div className="dash-part" aria-label="A pagar este mês">
       <div className="dash-subhead">
         <span>A pagar este mês · {loaded ? due.length : '–'}</span>
-        {loaded && due.length > 0 && <b>{brl(total)}</b>}
+        {loaded && due.length > 0 && <b>{mask(brl(total))}</b>}
       </div>
       {error ? (
         <p className="dash-inline-error" role="alert">
@@ -78,7 +80,7 @@ export default function HomePayments() {
                   <b>{p.description}</b>
                   <small>{[p.category ?? 'Sem categoria', p.account].join(' · ')}</small>
                 </Link>
-                <span className="dash-row-amount">{brl(p.amount_cents)}</span>
+                <span className="dash-row-amount">{mask(brl(p.amount_cents))}</span>
                 {canEdit && (
                   <button
                     type="button"

@@ -248,6 +248,37 @@
 .dashboard__lead {
   color: var(--text-muted);
 }
+.dashboard__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.dashboard__eye {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-700);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    color var(--duration-micro) var(--ease-brand),
+    border-color var(--duration-micro) var(--ease-brand);
+}
+.dashboard__eye:hover,
+.dashboard__eye[aria-pressed='true'] {
+  color: var(--color-celeste);
+  border-color: var(--color-celeste);
+}
+.dashboard__eye:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
 .dashboard__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
