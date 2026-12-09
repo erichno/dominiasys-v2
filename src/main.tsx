@@ -13,6 +13,7 @@ import { ContractsProvider } from '@/features/contracts'
 import { FinanceProvider } from '@/features/finance'
 import { NotificationsProvider } from '@/features/notifications'
 import { ProposalsProvider } from '@/features/proposals'
+import { SiteAnalyticsProvider } from '@/features/site-analytics'
 import { TemplateAssistantProvider } from '@/features/template-assistant'
 import './shared/ui' // tokens e estilos do design system (provisório)
 
@@ -48,7 +49,9 @@ if (!configResult.ok) {
                       <TemplateAssistantProvider services={services.templateAssistant}>
                         <NotificationsProvider services={services.notifications}>
                           <FinanceProvider api={services.finance}>
-                            <App contactUrl={configResult.config.contactUrl} />
+                            <SiteAnalyticsProvider services={services.siteAnalytics}>
+                              <App contactUrl={configResult.config.contactUrl} />
+                            </SiteAnalyticsProvider>
                           </FinanceProvider>
                         </NotificationsProvider>
                       </TemplateAssistantProvider>

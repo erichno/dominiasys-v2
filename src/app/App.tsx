@@ -14,6 +14,7 @@ import { GuestBoardPage, GuestBoardsPage } from '@/features/boards'
 import { INTAKE_PATH, IntakeFormPage } from '@/features/clients'
 import { LandingPage } from '@/features/landing'
 import { NotificationsPage } from '@/features/notifications'
+import { PageTracker } from '@/features/site-analytics'
 import { DashboardPage, GuestLayout, NotFoundPage, WorkspaceLayout } from '@/features/workspace'
 import { Spinner } from '@/shared/ui'
 
@@ -26,6 +27,7 @@ export function App({ contactUrl }: { contactUrl: string | null }) {
         </div>
       }
     >
+      <PageTracker />
       <Routes>
         <Route path="/" element={<LandingPage contactUrl={contactUrl} />} />
         <Route path="/login" element={<LoginPage />} />

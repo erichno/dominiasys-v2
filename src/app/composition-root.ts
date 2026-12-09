@@ -17,6 +17,8 @@ import type { NotificationsServices } from '@/features/notifications'
 import { createSupabaseNotifications } from '@/features/notifications/infrastructure'
 import type { ProposalsServices } from '@/features/proposals'
 import { createSupabaseProposals } from '@/features/proposals/infrastructure'
+import type { SiteAnalyticsServices } from '@/features/site-analytics'
+import { createSupabaseSiteAnalytics } from '@/features/site-analytics/infrastructure'
 import type { TemplateAssistantServices } from '@/features/template-assistant'
 import { createSupabaseTemplateAssistant } from '@/features/template-assistant/infrastructure'
 import { createSupabaseClient } from '@/shared/infrastructure/supabase-client'
@@ -32,6 +34,7 @@ export interface AppServices {
   readonly templateAssistant: TemplateAssistantServices
   readonly notifications: NotificationsServices
   readonly finance: FinanceApi
+  readonly siteAnalytics: SiteAnalyticsServices
 }
 
 /**
@@ -49,6 +52,7 @@ export function composeServices(config: AppConfig, appOrigin: string): AppServic
     contracts: createSupabaseContracts(client),
     company: createSupabaseCompany(client),
     templateAssistant: createSupabaseTemplateAssistant(client),
+    siteAnalytics: createSupabaseSiteAnalytics(client),
     notifications: createSupabaseNotifications(client),
     finance: createSupabaseFinance(client, async (file, maxSide) => {
       const image = await prepareImageForAi(file, { maxSide })

@@ -1,0 +1,503 @@
+/* Acessos. Paleta dos gráficos validada para a superfície escura (--surface-700): azul, laranja e verde-água. */
+.sa-root {
+  --sa-1: #338ced;
+  --sa-2: #e76624;
+  --sa-3: #00a888;
+  --sa-card: var(--surface-700);
+  --sa-line: var(--border);
+  --sa-ink: var(--text-strong);
+  --sa-mute: var(--text-muted);
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.sa-root h1 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+.sa-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.sa-head p {
+  margin: 0.35rem 0 0;
+  max-width: 56ch;
+  color: var(--sa-mute);
+  font-size: 0.9rem;
+}
+.sa-live {
+  display: inline-flex;
+  width: fit-content;
+  margin: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--sa-line);
+  border-radius: 999px;
+  color: var(--sa-mute);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.sa-live i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sa-mute);
+}
+.sa-live.is-on {
+  color: var(--sa-ink);
+}
+.sa-live.is-on i {
+  background: #0aac23;
+  box-shadow: 0 0 0 4px rgba(10, 172, 35, 0.22);
+}
+.sa-periods {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--sa-line);
+  border-radius: var(--radius-button);
+  background: var(--surface-800);
+}
+.sa-periods button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--sa-mute);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sa-periods button:hover {
+  color: var(--sa-ink);
+}
+.sa-periods button.is-active {
+  background: var(--surface-600);
+  color: var(--sa-ink);
+}
+.sa-periods button:focus-visible,
+.sa-link:focus-visible,
+.sa-trend svg:focus-visible,
+.sa-heat-cell:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.sa-state {
+  display: flex;
+  justify-content: center;
+  padding: 3rem 0;
+}
+.sa-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--color-celeste);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* KPIs */
+.sa-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--sa-line);
+  border-radius: var(--radius-card);
+  background: var(--sa-line);
+}
+.sa-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 1.05rem 1.2rem;
+  background: var(--sa-card);
+}
+.sa-kpi-label {
+  color: var(--sa-mute);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+.sa-kpi-value {
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 5vw, 2.1rem);
+  font-weight: 600;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--sa-ink);
+}
+.sa-kpi-sub {
+  color: var(--sa-mute);
+  font-size: 0.78rem;
+}
+.sa-delta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--sa-ink);
+}
+.sa-delta svg {
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sa-delta.is-good svg {
+  stroke: #0aac23;
+}
+.sa-delta.is-bad svg {
+  stroke: #dc3c3d;
+}
+.sa-delta.is-flat {
+  color: var(--sa-mute);
+  font-weight: 500;
+}
+.sa-delta.is-flat svg {
+  stroke: var(--sa-mute);
+}
+.sa-delta small {
+  color: var(--sa-mute);
+  font-weight: 500;
+  font-size: 0.74rem;
+}
+
+/* Cartões */
+.sa-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+.sa-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 1.1rem 1.25rem;
+  background: var(--sa-card);
+  border: 1px solid var(--sa-line);
+  border-radius: var(--radius-card);
+}
+.sa-card--wide {
+  grid-column: 1 / -1;
+}
+.sa-card header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.sa-card h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.sa-card header p {
+  margin: 2px 0 0;
+  color: var(--sa-mute);
+  font-size: 0.8rem;
+}
+.sa-sub {
+  margin: 0.25rem 0 0;
+  color: var(--sa-mute);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sa-none h2 {
+  font-size: 1.1rem;
+}
+.sa-none p,
+.sa-empty,
+.sa-funnel {
+  margin: 0;
+  color: var(--sa-mute);
+  font-size: 0.9rem;
+  max-width: 62ch;
+}
+.sa-funnel b {
+  color: var(--sa-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Legenda */
+.sa-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.sa-legend--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  color: var(--sa-mute);
+}
+.sa-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sa-legend li span {
+  flex: 1;
+  min-width: 0;
+}
+.sa-legend b {
+  font-variant-numeric: tabular-nums;
+}
+.sa-legend small {
+  width: 3ch;
+  color: var(--sa-mute);
+  text-align: right;
+}
+.sa-legend i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.sa-legend i.sa-legend-marker {
+  border-radius: 50%;
+}
+
+/* Gráfico de linhas */
+.sa-trend {
+  position: relative;
+}
+.sa-trend svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  touch-action: pan-y;
+}
+.sa-grid {
+  --sa-grid-line: rgba(148, 163, 184, 0.14);
+}
+.sa-trend .sa-grid {
+  stroke: rgba(148, 163, 184, 0.14);
+  stroke-width: 1;
+}
+.sa-axis {
+  fill: var(--sa-mute);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.sa-cross {
+  stroke: rgba(148, 163, 184, 0.55);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.sa-dot,
+.sa-marker {
+  stroke: var(--sa-card);
+  stroke-width: 2;
+}
+.sa-tip {
+  position: absolute;
+  top: 8px;
+  z-index: 2;
+  display: grid;
+  gap: 4px;
+  min-width: 170px;
+  padding: 10px 12px;
+  border: 1px solid var(--sa-line);
+  border-radius: 10px;
+  background: var(--surface-900);
+  box-shadow: var(--shadow-2);
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+.sa-tip[data-side='right'] {
+  transform: translateX(12px);
+}
+.sa-tip[data-side='left'] {
+  transform: translateX(calc(-100% - 12px));
+}
+.sa-tip b {
+  margin-bottom: 2px;
+  text-transform: capitalize;
+}
+.sa-tip span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sa-mute);
+}
+.sa-tip strong {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--sa-ink);
+  font-variant-numeric: tabular-nums;
+}
+.sa-tip i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.sa-tip i.sa-tip-marker {
+  border-radius: 50%;
+}
+
+/* Barras */
+.sa-bars {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sa-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  font-size: 0.85rem;
+}
+.sa-bar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sa-bar-value {
+  color: var(--sa-mute);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sa-bar-track {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(148, 163, 184, 0.14);
+}
+.sa-bar-track span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+.sa-split {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 7px;
+}
+.sa-split span {
+  min-width: 4px;
+}
+
+/* Mapa de calor */
+.sa-heat {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.sa-heat-caption {
+  min-height: 1.3em;
+  margin: 0;
+  color: var(--sa-mute);
+  font-size: 0.85rem;
+}
+.sa-heat-grid {
+  display: grid;
+  gap: 3px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.sa-heat-row {
+  display: grid;
+  grid-template-columns: 34px repeat(24, minmax(14px, 1fr));
+  gap: 3px;
+  min-width: 480px;
+}
+.sa-heat-day,
+.sa-heat-hour {
+  color: var(--sa-mute);
+  font-size: 0.7rem;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.sa-heat-hour {
+  text-align: left;
+}
+.sa-heat-cell {
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--sa-1) calc(var(--heat) * 100%), rgba(148, 163, 184, 0.1));
+  cursor: default;
+}
+.sa-heat-cell[data-empty='true'] {
+  background: rgba(148, 163, 184, 0.1);
+}
+
+/* Tabela */
+.sa-table-wrap {
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid var(--sa-line);
+  border-radius: 10px;
+}
+.sa-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.sa-table th,
+.sa-table td {
+  padding: 8px 12px;
+  text-align: right;
+  border-bottom: 1px solid var(--sa-line);
+}
+.sa-table th:first-child {
+  text-align: left;
+}
+.sa-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-800);
+  color: var(--sa-mute);
+  font-weight: 600;
+}
+.sa-table tbody th {
+  font-weight: 500;
+}
+
+@media (max-width: 760px) {
+  .sa-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sa-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sa-periods {
+    width: 100%;
+  }
+  .sa-periods button {
+    flex: 1;
+    padding: 0 6px;
+  }
+}
+
+.sa-card header .sa-link {
+  flex: none;
+  white-space: nowrap;
+}
