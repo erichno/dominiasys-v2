@@ -1,4 +1,4 @@
-import type { BusinessLine, ProposalItem } from './proposal'
+import type { Billing, BusinessLine, ProposalItem, ProposalStep } from './proposal'
 
 export interface ProposalTotals {
   /** Itens de valor único + itens por hora (estimativa): o que se paga no início/entrega. */
@@ -11,7 +11,35 @@ export interface ProposalTotals {
   readonly totalCents: number
 }
 
-export const itemTotalCents = (item: ProposalItem): number => Math.round(item.quantity * item.unitCents)
+export const stepTotalCents = (step: ProposalStep): number => Math.round(step.quantity * step.unitCents)
+
+/** Quanto do item se paga de uma vez (único + por hora) e quanto todo mês. */
+export interface Investment {
+  readonly upfrontCents: number
+  readonly monthlyCents: number
+}
+
+const bucket = (billing: Billing, cents: number): Investment =>
+  billing === 'mensal' ? { upfrontCents: 0, monthlyCents: cents } : { upfrontCents: cents, monthlyCents: 0 }
+
+/** Valor do item dividido entre inicial e mensal. Com etapas, é a soma delas. */
+export function itemInvestment(item: ProposalItem): Investment {
+  if (item.steps.length === 0) return bucket(item.billing, Math.round(item.quantity * item.unitCents))
+  let upfront = 0
+  let monthly = 0
+  for (const step of item.steps) {
+    const part = bucket(step.billing, stepTotalCents(step))
+    upfront += part.upfrontCents
+    monthly += part.monthlyCents
+  }
+  return { upfrontCents: upfront, monthlyCents: monthly }
+}
+
+/** Valor do item somando inicial e mensal (sem dizer quando se paga). */
+export const itemTotalCents = (item: ProposalItem): number => {
+  const { upfrontCents, monthlyCents } = itemInvestment(item)
+  return upfrontCents + monthlyCents
+}
 
 /** Itens fixos e planos alternativos, cada um com a posição que tem na proposta. */
 export function splitPlans(items: readonly ProposalItem[]): {
@@ -38,8 +66,9 @@ export function proposalTotals(
   let monthly = 0
   for (const [index, item] of items.entries()) {
     if (item.alternative && index !== chosenPosition) continue
-    if (item.billing === 'mensal') monthly += itemTotalCents(item)
-    else upfront += itemTotalCents(item)
+    const investment = itemInvestment(item)
+    upfront += investment.upfrontCents
+    monthly += investment.monthlyCents
   }
   const discount = Math.min(Math.max(discountCents, 0), upfront)
   return {

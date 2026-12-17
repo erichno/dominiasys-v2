@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { groupByLine, itemTotalCents, proposalTotals, splitPlans } from './pricing'
-import { item } from '../testing/fakes'
+import { groupByLine, itemInvestment, itemTotalCents, proposalTotals, splitPlans } from './pricing'
+import { item, step } from '../testing/fakes'
 
 describe('pricing', () => {
   it('multiplica quantidade por valor unitário (com arredondamento em centavos)', () => {
@@ -62,5 +62,51 @@ describe('pricing', () => {
       ['C', 2],
     ])
     expect(plans.map((e) => [e.item.title, e.index])).toEqual([['B', 1]])
+  })
+
+  describe('itens com etapas', () => {
+    const essencial = item({
+      title: 'Essencial',
+      alternative: true,
+      steps: [step({ quantity: 20, unitCents: 15000 }), step({ quantity: 80, unitCents: 15000 })],
+    })
+    const completo = item({
+      title: 'Completo',
+      alternative: true,
+      steps: [
+        step({ quantity: 30, unitCents: 15000 }),
+        step({ billing: 'unico', quantity: 1, unitCents: 500000 }),
+        step({ billing: 'mensal', quantity: 1, unitCents: 200000 }),
+      ],
+    })
+
+    it('o valor do item é a soma das etapas, cada uma na sua cobrança', () => {
+      expect(itemInvestment(essencial)).toEqual({ upfrontCents: 1_500_000, monthlyCents: 0 })
+      expect(itemInvestment(completo)).toEqual({ upfrontCents: 950_000, monthlyCents: 200_000 })
+      expect(itemTotalCents(completo)).toBe(1_150_000)
+    })
+
+    it('ignora quantidade e valor do próprio item quando há etapas', () => {
+      const withSteps = item({ quantity: 99, unitCents: 99999, billing: 'mensal', steps: [step()] })
+      expect(itemInvestment(withSteps)).toEqual({ upfrontCents: 150_000, monthlyCents: 0 })
+    })
+
+    it('na proposta, só o plano escolhido soma (com suas etapas); fixo com etapas soma sempre', () => {
+      const fixed = item({ steps: [step({ quantity: 10, unitCents: 10000 })] })
+      const items = [fixed, essencial, completo]
+      expect(proposalTotals(items, 0)).toMatchObject({ upfrontCents: 100_000, monthlyCents: 0 })
+      expect(proposalTotals(items, 0, 2)).toMatchObject({ upfrontCents: 1_050_000, monthlyCents: 200_000 })
+      expect(proposalTotals(items, 50_000, 1)).toMatchObject({
+        upfrontCents: 1_600_000,
+        totalCents: 1_550_000,
+      })
+    })
+
+    it('item sem etapas continua valendo quantidade × valor', () => {
+      expect(itemInvestment(item({ billing: 'mensal', quantity: 3, unitCents: 1000 }))).toEqual({
+        upfrontCents: 0,
+        monthlyCents: 3000,
+      })
+    })
   })
 })

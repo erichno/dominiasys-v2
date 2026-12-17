@@ -11,11 +11,12 @@ import {
   type ClientOption,
   type Proposal,
 } from '../domain/proposal'
-import { itemTotalCents, splitPlans } from '../domain/pricing'
+import { investmentLabel } from './investment'
+import { splitPlans } from '../domain/pricing'
 import { isEditable, isExpired } from '../domain/status-rules'
 import type { ProposalTemplate } from '../domain/template'
 import { useAccess } from '@/features/access-control'
-import { formatCents, todayIso } from '@/shared/kernel/money'
+import { todayIso } from '@/shared/kernel/money'
 import type { CompanySnapshot } from '@/shared/kernel/party-values'
 import { useLoad } from '@/shared/kernel/use-load'
 import type { Result } from '@/shared/kernel/result'
@@ -46,8 +47,7 @@ function DecisionCard({
           {plans.map(({ item, index }) => (
             <label key={index} className="ds-check">
               <input type="radio" name="plan" checked={plan === index} onChange={() => setPlan(index)} />
-              {item.title} — {formatCents(itemTotalCents(item))}
-              {item.billing === 'mensal' ? '/mês' : item.billing === 'hora' ? '/hora' : ''}
+              {item.title} — {investmentLabel(item)}
             </label>
           ))}
         </fieldset>

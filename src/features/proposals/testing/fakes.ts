@@ -8,7 +8,14 @@ import type {
   TemplateRepository,
 } from '../application/ports'
 import type { ProposalsServices } from '../application/services'
-import type { ClientOption, Proposal, ProposalDraft, ProposalItem, ProposalStatus } from '../domain/proposal'
+import type {
+  ClientOption,
+  Proposal,
+  ProposalDraft,
+  ProposalItem,
+  ProposalStatus,
+  ProposalStep,
+} from '../domain/proposal'
 import type { ProposalTemplate, ProposalTemplateDraft } from '../domain/template'
 import {
   clientFromJson,
@@ -26,6 +33,16 @@ export const item = (overrides: Partial<ProposalItem> = {}): ProposalItem => ({
   quantity: 1,
   unitCents: 500000,
   alternative: false,
+  steps: [],
+  ...overrides,
+})
+
+export const step = (overrides: Partial<ProposalStep> = {}): ProposalStep => ({
+  title: 'Levantamento',
+  description: '',
+  billing: 'hora',
+  quantity: 10,
+  unitCents: 15000,
   ...overrides,
 })
 
@@ -63,6 +80,8 @@ const failure = () => err(appError('forbidden', 'Você não tem permissão para 
 export class InMemoryProposalRepository implements ProposalRepository {
   proposals: Proposal[]
   readonly calls: string[] = []
+  /** Rascunhos gravados, na ordem, para conferir itens e etapas. */
+  readonly saved: ProposalDraft[] = []
   fail = false
   private sequence = 0
 
@@ -88,6 +107,7 @@ export class InMemoryProposalRepository implements ProposalRepository {
   }
 
   async save(id: string | null, draft: ProposalDraft) {
+    this.saved.push(draft)
     const denied = this.record(`save:${id ?? 'new'}:${draft.title}:${draft.items.length}`)
     return denied.ok ? ok(id ?? `prop-new-${++this.sequence}`) : denied
   }

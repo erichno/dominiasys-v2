@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { blankItem, toInputs, totalsOf, type ItemInput } from './item-inputs'
+import { blankItem, cloneItem, toInputs, totalsOf, type ItemInput } from './item-inputs'
 import { ProposalItemRow } from './ProposalItemRow'
 import { ProposalTextSection } from './ProposalTextSection'
 import { ProposalTotalsSummary } from './ProposalTotalsSummary'
@@ -57,6 +57,20 @@ export function ProposalEditor({
 
   const patchRow = (key: number, patch: Partial<ItemInput>) =>
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)))
+  const moveRow = (from: number, delta: -1 | 1) =>
+    setRows((current) => {
+      const to = from + delta
+      if (to < 0 || to >= current.length) return current
+      const next = [...current]
+      const [moved] = next.splice(from, 1)
+      if (moved) next.splice(to, 0, moved)
+      return next
+    })
+  const duplicateRow = (from: number) =>
+    setRows((current) => {
+      const source = current[from]
+      return source ? [...current.slice(0, from + 1), cloneItem(source), ...current.slice(from + 1)] : current
+    })
 
   return (
     <div className="pr-editor">
@@ -114,8 +128,11 @@ export function ProposalEditor({
             <ProposalItemRow
               key={row.key}
               index={index}
+              count={rows.length}
               row={row}
               onChange={(patch) => patchRow(row.key, patch)}
+              onMove={(delta) => moveRow(index, delta)}
+              onDuplicate={() => duplicateRow(index)}
               onRemove={() => setRows((current) => current.filter((r) => r.key !== row.key))}
             />
           ))}

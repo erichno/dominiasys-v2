@@ -9,10 +9,20 @@ import {
   type ProposalDraft,
   type ProposalItem,
   type ProposalStatus,
+  type ProposalStep,
 } from '../domain/proposal'
 import type { ProposalTemplate, ProposalTemplateDraft } from '../domain/template'
 
 // Linhas como o banco as devolve (snake_case) e a conversão para o modelo do domínio.
+
+export interface StepRow {
+  title: string
+  description: string
+  billing: string
+  quantity: number | string
+  unit_cents: number
+  position: number
+}
 
 export interface ItemRow {
   id: string
@@ -24,6 +34,7 @@ export interface ItemRow {
   quantity: number | string
   unit_cents: number
   position: number
+  proposal_steps: StepRow[]
 }
 
 export interface ProposalRow {
@@ -56,10 +67,19 @@ export const PROPOSAL_COLUMNS =
   'id, number, client_id, title, status, summary, delivery_notes, payment_terms, body, chosen_item_id, valid_until, ' +
   'discount_cents, sent_at, decided_at, decision_note, created_at, ' +
   // `!proposal_id`: proposals também aponta para proposal_items (chosen_item_id); sem isso o PostgREST responde 300.
-  'proposal_items!proposal_id(id, line, billing, title, description, quantity, unit_cents, position, alternative)'
+  'proposal_items!proposal_id(id, line, billing, title, description, quantity, unit_cents, position, alternative, ' +
+  'proposal_steps(title, description, billing, quantity, unit_cents, position))'
 
 const pick = <T extends string>(allowed: readonly T[], value: string, fallback: T): T =>
   (allowed as readonly string[]).includes(value) ? (value as T) : fallback
+
+const toStep = (row: StepRow): ProposalStep => ({
+  title: row.title,
+  description: row.description,
+  billing: pick<Billing>(BILLINGS, row.billing, 'hora'),
+  quantity: Number(row.quantity),
+  unitCents: row.unit_cents,
+})
 
 const toItem = (row: ItemRow): ProposalItem => ({
   line: pick<BusinessLine>(BUSINESS_LINES, row.line, 'solutions'),
@@ -69,6 +89,7 @@ const toItem = (row: ItemRow): ProposalItem => ({
   quantity: Number(row.quantity),
   unitCents: row.unit_cents,
   alternative: row.alternative,
+  steps: [...(row.proposal_steps ?? [])].sort((a, b) => a.position - b.position).map(toStep),
 })
 
 const byPosition = (items: readonly ItemRow[]) => [...items].sort((a, b) => a.position - b.position)
@@ -133,6 +154,13 @@ export const toSaveItems = (items: readonly ProposalItem[]) =>
     quantity: item.quantity,
     unit_cents: item.unitCents,
     alternative: item.alternative,
+    steps: item.steps.map((step) => ({
+      title: step.title,
+      description: step.description,
+      billing: step.billing,
+      quantity: step.quantity,
+      unit_cents: step.unitCents,
+    })),
   }))
 
 export interface TemplateRow {

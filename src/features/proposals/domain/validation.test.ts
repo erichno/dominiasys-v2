@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_PROPOSAL_DRAFT } from './proposal'
 import { checkSendable, itemFromInput, parseProposalDraft } from './validation'
-import { item } from '../testing/fakes'
+import { item, step } from '../testing/fakes'
 
 const draft = { ...EMPTY_PROPOSAL_DRAFT, clientId: 'c1', title: ' Portal ', items: [item()] }
 
@@ -131,5 +131,112 @@ describe('plano alternativo e texto da proposta', () => {
         alternative: true,
       }),
     ).toMatchObject({ ok: true, value: { alternative: true, unitCents: 60000 } })
+  })
+})
+
+describe('etapas do item', () => {
+  const withSteps = (steps = [step()], extra = {}) => ({
+    ...draft,
+    items: [item({ alternative: true, steps, ...extra })],
+  })
+
+  it('normaliza o item: com etapas, o valor próprio dele não conta', () => {
+    const result = parseProposalDraft(
+      withSteps([step({ title: ' Levantamento ', quantity: 1.555 })], {
+        billing: 'mensal',
+        quantity: 7,
+        unitCents: 12345,
+      }),
+    )
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        items: [
+          {
+            billing: 'unico',
+            quantity: 1,
+            unitCents: 0,
+            alternative: true,
+            steps: [{ title: 'Levantamento', quantity: 1.56 }],
+          },
+        ],
+      },
+    })
+  })
+
+  it('aponta item e etapa com problema', () => {
+    expect(parseProposalDraft(withSteps([step({ title: ' ' })]))).toMatchObject({
+      ok: false,
+      error: { code: 'required', message: 'Informe o nome da etapa 1 do item 1.' },
+    })
+    expect(parseProposalDraft(withSteps([step(), step({ quantity: 0 })]))).toMatchObject({
+      ok: false,
+      error: {
+        code: 'quantity-invalid',
+        message: 'Item 1, etapa 2: a quantidade precisa ser maior que zero.',
+      },
+    })
+    expect(parseProposalDraft(withSteps([step({ unitCents: -1 })]))).toMatchObject({
+      error: { code: 'price-invalid' },
+    })
+    expect(parseProposalDraft(withSteps([step({ description: 'a'.repeat(4001) })]))).toMatchObject({
+      error: { code: 'too-long' },
+    })
+  })
+
+  it('limita a quantidade de etapas por item', () => {
+    const many = Array.from({ length: 61 }, () => step())
+    expect(parseProposalDraft(withSteps(many))).toMatchObject({ error: { code: 'too-many-steps' } })
+    expect(parseProposalDraft(withSteps(many.slice(0, 60)))).toMatchObject({ ok: true })
+  })
+
+  it('a descrição do item aceita até 8.000 caracteres', () => {
+    expect(parseProposalDraft({ ...draft, items: [item({ description: 'a'.repeat(8000) })] })).toMatchObject({
+      ok: true,
+    })
+    expect(parseProposalDraft({ ...draft, items: [item({ description: 'a'.repeat(8001) })] })).toMatchObject({
+      ok: false,
+    })
+  })
+
+  it('o desconto não passa do valor inicial somado das etapas', () => {
+    const fixed = { ...draft, items: [item({ steps: [step({ quantity: 1, unitCents: 10000 })] })] }
+    expect(parseProposalDraft({ ...fixed, discountCents: 10000 })).toMatchObject({ ok: true })
+    expect(parseProposalDraft({ ...fixed, discountCents: 10001 })).toMatchObject({
+      error: { code: 'discount-too-big' },
+    })
+  })
+
+  it('só envia se alguma etapa tiver valor', () => {
+    const zero = { ...draft, items: [item({ steps: [step({ unitCents: 0 })] })] }
+    expect(checkSendable(zero)).toMatchObject({ error: { code: 'no-value' } })
+    expect(checkSendable({ ...draft, items: [item({ steps: [step()] })] })).toMatchObject({ ok: true })
+  })
+
+  it('lê as etapas digitadas no editor', () => {
+    const base = {
+      line: 'solutions' as const,
+      billing: 'unico' as const,
+      title: 'Plano',
+      description: '',
+      quantity: 'x',
+      unitPrice: 'lixo',
+    }
+    // com etapas, os campos do próprio item ficam escondidos e não atrapalham
+    expect(
+      itemFromInput({
+        ...base,
+        steps: [{ billing: 'hora', title: 'Dev', description: '', quantity: '20,5', unitPrice: '150,00' }],
+      }),
+    ).toMatchObject({
+      ok: true,
+      value: { quantity: 1, unitCents: 0, steps: [{ quantity: 20.5, unitCents: 15000 }] },
+    })
+    expect(
+      itemFromInput({
+        ...base,
+        steps: [{ billing: 'hora', title: 'Dev', description: '', quantity: '1', unitPrice: 'abc' }],
+      }),
+    ).toMatchObject({ ok: false, error: { message: 'Etapa 1: valor unitário inválido.' } })
   })
 })

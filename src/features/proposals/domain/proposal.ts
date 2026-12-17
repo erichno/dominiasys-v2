@@ -28,6 +28,19 @@ export const PROPOSAL_STATUS_LABELS: Record<ProposalStatus, string> = {
   recusada: 'Recusada',
 }
 
+/**
+ * Etapa de um item: parte do escopo com explicação e cotação próprias (ex.: "Levantamento — 20 h × R$ 150").
+ * Herda a linha de negócio do item.
+ */
+export interface ProposalStep {
+  readonly title: string
+  readonly description: string
+  readonly billing: Billing
+  readonly quantity: number
+  /** Valor unitário em centavos. */
+  readonly unitCents: number
+}
+
 export interface ProposalItem {
   readonly line: BusinessLine
   readonly billing: Billing
@@ -41,6 +54,11 @@ export interface ProposalItem {
    * escolhido (ao aprovar).
    */
   readonly alternative: boolean
+  /**
+   * Etapas do item. Havendo etapas, o valor do item é a soma delas (cobrança, quantidade e valor unitário do
+   * próprio item deixam de valer).
+   */
+  readonly steps: readonly ProposalStep[]
 }
 
 export interface ProposalDraft {
@@ -101,7 +119,21 @@ export const EMPTY_ITEM: ProposalItem = {
   quantity: 1,
   unitCents: 0,
   alternative: false,
+  steps: [],
 }
+
+export const EMPTY_STEP: ProposalStep = {
+  title: '',
+  description: '',
+  billing: 'hora',
+  quantity: 1,
+  unitCents: 0,
+}
+
+/** Limites: o suficiente para propostas grandes sem virar um documento ilegível. */
+export const MAX_STEPS_PER_ITEM = 60
+export const MAX_ITEM_DESCRIPTION = 8000
+export const MAX_STEP_DESCRIPTION = 4000
 
 /** 12 → "PROP-0012". */
 export const formatProposalNumber = (number: number): string => `PROP-${String(number).padStart(4, '0')}`

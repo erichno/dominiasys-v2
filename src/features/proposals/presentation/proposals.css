@@ -27,7 +27,70 @@
   align-items: center;
   gap: 0.75rem;
 }
+.pr-item__head {
+  flex-wrap: wrap;
+}
 .pr-item__total {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.pr-item__summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+.pr-item__note {
+  align-self: end;
+  margin: 0;
+}
+/* Etapas: recuadas dentro do item, para a estrutura (plano → etapas) ficar clara. */
+.pr-steps {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--border);
+}
+.pr-steps__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.pr-steps__head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.pr-steps__sum {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.pr-steps__list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pr-step {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--color-celeste);
+  border-radius: var(--radius-sm);
+  background: var(--surface-900);
+}
+.pr-step__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.pr-step__total {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
@@ -138,6 +201,21 @@
 }
 .pr-doc__plans {
   margin-top: 0.5rem;
+}
+.pr-doc__steps {
+  margin-top: 0.75rem;
+}
+/* Item com etapas: o nome abre o bloco e as etapas vêm recuadas logo abaixo. */
+.pr-doc__item-head td {
+  font-weight: 600;
+  background: #f3f4f6;
+}
+.pr-doc__item-head td:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+.pr-doc__step td:first-child {
+  padding-left: 1rem;
 }
 .pr-doc__chosen td {
   background: #ecfdf5;
@@ -260,6 +338,7 @@
 }
 .pr-doc__totals dd {
   margin: 0;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .pr-doc__grand {

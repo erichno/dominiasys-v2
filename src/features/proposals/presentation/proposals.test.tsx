@@ -7,7 +7,7 @@ import ProposalPage from './ProposalPage'
 import ProposalsPage from './ProposalsPage'
 import { ProposalsProvider } from './ProposalsProvider'
 import TemplatesPage from './TemplatesPage'
-import { clientOption, createFakeProposals, item, proposal, template } from '../testing/fakes'
+import { clientOption, createFakeProposals, item, proposal, step, template } from '../testing/fakes'
 import { AuthProvider, ProtectedRoute } from '@/features/access-control'
 import { AiCenterProvider } from '@/features/ai-center'
 import { createFakeAiCenter, sampleCenter } from '@/features/ai-center/testing/fakes'
@@ -272,6 +272,151 @@ describe('planos alternativos', () => {
     expect(screen.getByLabelText('Plano alternativo (item 1)')).not.toBeChecked()
     await userEvent.click(screen.getByLabelText('Plano alternativo (item 1)'))
     expect(screen.getByText(/planos alternativos não entram na soma/i)).toBeInTheDocument()
+  })
+})
+
+const BIG = proposal({
+  id: 'p10',
+  number: 10,
+  title: 'Plataforma',
+  status: 'enviada',
+  items: [
+    item({
+      title: 'Plano Essencial',
+      alternative: true,
+      steps: [
+        step({
+          title: 'Levantamento',
+          description: 'Entrevistas e requisitos.\n- Fluxos\n- Telas',
+          quantity: 20,
+        }),
+        step({ title: 'Desenvolvimento', quantity: 80 }),
+      ],
+    }),
+    item({
+      title: 'Plano Completo',
+      alternative: true,
+      steps: [
+        step({ title: 'Levantamento', quantity: 30 }),
+        step({ title: 'Suporte', billing: 'mensal', quantity: 1, unitCents: 200000 }),
+      ],
+    }),
+    item({ title: 'Diagnóstico', unitCents: 100000, steps: [step({ title: 'Entrevistas', quantity: 4 })] }),
+  ],
+})
+
+describe('etapas dos itens', () => {
+  it('o documento mostra as etapas de cada plano, com explicação e valores', async () => {
+    renderAt('/painel/propostas/p10', 2, [BIG])
+    const essencial = await screen.findByRole('table', { name: 'Etapas de Plano Essencial' })
+    expect(within(essencial).getByText('Levantamento')).toBeInTheDocument()
+    expect(within(essencial).getByText('Entrevistas e requisitos.')).toBeInTheDocument()
+    expect(within(essencial).getByText('Fluxos')).toBeInTheDocument()
+    // 20 h × R$ 150 e 80 h × R$ 150
+    expect(within(essencial).getByText('R$ 3.000,00')).toBeInTheDocument()
+    expect(within(essencial).getByText('R$ 12.000,00')).toBeInTheDocument()
+    // resumo dos planos: soma de cada um, com o mensal separado
+    const summary = screen.getByRole('table', { name: 'Resumo dos planos' })
+    expect(within(summary).getByText('R$ 15.000,00')).toBeInTheDocument()
+    expect(within(summary).getByText('R$ 4.500,00 + R$ 2.000,00/mês')).toBeInTheDocument()
+  })
+
+  it('item fixo com etapas aparece no investimento e entra na soma', async () => {
+    renderAt('/painel/propostas/p10', 2, [BIG])
+    await screen.findByRole('table', { name: 'Etapas de Plano Completo' })
+    expect(screen.getByText('Diagnóstico')).toBeInTheDocument()
+    expect(screen.getByText('Entrevistas')).toBeInTheDocument()
+    // 4 h × R$ 150 = R$ 600 (o item mostra a soma das etapas, não o valor antigo dele)
+    expect(screen.getAllByText('R$ 600,00').length).toBeGreaterThan(0)
+    expect(screen.getByText('Total inicial').nextSibling).toHaveTextContent('R$ 600,00')
+  })
+
+  it('a escolha do plano mostra o valor de cada um', async () => {
+    renderAt('/painel/propostas/p10', 2, [BIG])
+    expect(
+      await screen.findByRole('radio', { name: /Plano Completo — R\$ 4\.500,00 \+ R\$ 2\.000,00\/mês/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('no editor, divide o item em etapas e salva com elas', async () => {
+    const fake = renderAt('/painel/propostas/p1')
+    await screen.findByLabelText('Título')
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar etapa ao item 1' }))
+    // com etapas, cobrança e valor do próprio item saem da tela
+    expect(screen.queryByLabelText('Valor unitário (item 1)')).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Nome da etapa 1 do item 1'), 'Levantamento')
+    await userEvent.clear(screen.getByLabelText('Quantidade da etapa 1 do item 1'))
+    await userEvent.type(screen.getByLabelText('Quantidade da etapa 1 do item 1'), '20')
+    await userEvent.type(screen.getByLabelText('Valor unitário da etapa 1 do item 1'), '150,00')
+    await userEvent.type(
+      screen.getByLabelText('Explicação da etapa 1 do item 1 (opcional)'),
+      'Entrevistas e requisitos',
+    )
+    expect(screen.getByText('Soma das etapas:')).toHaveTextContent('R$ 3.000,00')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }))
+    await waitFor(() => expect(fake.proposals.saved).toHaveLength(1))
+    expect(fake.proposals.saved[0]?.items[0]).toMatchObject({
+      quantity: 1,
+      unitCents: 0,
+      steps: [
+        {
+          title: 'Levantamento',
+          billing: 'hora',
+          quantity: 20,
+          unitCents: 15000,
+          description: 'Entrevistas e requisitos',
+        },
+      ],
+    })
+  })
+
+  it('reordena e remove etapas', async () => {
+    renderAt('/painel/propostas/p10', 2, [{ ...BIG, status: 'rascunho' }])
+    await screen.findByLabelText('Título')
+    const first = () => screen.getByLabelText('Nome da etapa 1 do item 1')
+    expect(first()).toHaveValue('Levantamento')
+    await userEvent.click(screen.getByRole('button', { name: 'Descer etapa 1 do item 1' }))
+    expect(first()).toHaveValue('Desenvolvimento')
+    await userEvent.click(screen.getByRole('button', { name: 'Remover etapa 1 do item 1' }))
+    expect(first()).toHaveValue('Levantamento')
+    expect(screen.queryByLabelText('Nome da etapa 2 do item 1')).not.toBeInTheDocument()
+  })
+
+  it('duplica um plano com as etapas para criar uma variação', async () => {
+    const fake = renderAt('/painel/propostas/p10', 2, [{ ...BIG, status: 'rascunho' }])
+    await screen.findByLabelText('Título')
+    await userEvent.click(screen.getByRole('button', { name: 'Duplicar item 1' }))
+    expect(screen.getByLabelText('Nome do item 2')).toHaveValue('Plano Essencial (cópia)')
+    expect(screen.getByLabelText('Nome da etapa 2 do item 2')).toHaveValue('Desenvolvimento')
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }))
+    await waitFor(() => expect(fake.proposals.saved).toHaveLength(1))
+    expect(fake.proposals.saved[0]?.items.map((i) => [i.title, i.steps.length])).toEqual([
+      ['Plano Essencial', 2],
+      ['Plano Essencial (cópia)', 2],
+      ['Plano Completo', 2],
+      ['Diagnóstico', 1],
+    ])
+  })
+
+  it('recolhe um item grande e mostra o resumo dele', async () => {
+    renderAt('/painel/propostas/p10', 2, [{ ...BIG, status: 'rascunho' }])
+    await screen.findByLabelText('Título')
+    await userEvent.click(screen.getByRole('button', { name: 'Recolher item 2' }))
+    expect(screen.queryByLabelText('Nome do item 2')).not.toBeInTheDocument()
+    expect(screen.getByText('Plano Completo · 2 etapas · plano alternativo')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Expandir item 2' }))
+    expect(screen.getByLabelText('Nome do item 2')).toHaveValue('Plano Completo')
+  })
+
+  it('aponta a etapa com valor inválido ao salvar', async () => {
+    renderAt('/painel/propostas/p1')
+    await screen.findByLabelText('Título')
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar etapa ao item 1' }))
+    await userEvent.type(screen.getByLabelText('Nome da etapa 1 do item 1'), 'Dev')
+    await userEvent.type(screen.getByLabelText('Valor unitário da etapa 1 do item 1'), 'abc')
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }))
+    expect(await screen.findByText(/Etapa 1: valor unitário inválido/)).toBeInTheDocument()
   })
 })
 

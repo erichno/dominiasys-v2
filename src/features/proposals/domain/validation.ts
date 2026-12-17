@@ -1,6 +1,12 @@
 import { itemTotalCents, proposalTotals } from './pricing'
-import type { ProposalDraft, ProposalItem } from './proposal'
-import { BILLINGS, BUSINESS_LINES } from './proposal'
+import type { ProposalDraft, ProposalItem, ProposalStep } from './proposal'
+import {
+  BILLINGS,
+  BUSINESS_LINES,
+  MAX_ITEM_DESCRIPTION,
+  MAX_STEP_DESCRIPTION,
+  MAX_STEPS_PER_ITEM,
+} from './proposal'
 import type { ProposalTemplateDraft } from './template'
 import { unknownVariables } from './variables'
 import { parseMoneyToCents } from '@/shared/kernel/money'
@@ -29,14 +35,60 @@ function isRealDate(value: string): boolean {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
 }
 
+function parseStep(step: ProposalStep, position: number, stepPosition: number): Result<ProposalStep> {
+  const where = `Item ${position}, etapa ${stepPosition}`
+  const title = text(step.title, `o nome da etapa ${stepPosition} do item ${position}`, 160, true)
+  if (!title.ok) return title
+  const description = text(
+    step.description,
+    `a explicação da etapa ${stepPosition} do item ${position}`,
+    MAX_STEP_DESCRIPTION,
+  )
+  if (!description.ok) return description
+  if (!BILLINGS.includes(step.billing)) return err(appError('item-invalid', `${where}: cobrança inválida.`))
+  if (!Number.isFinite(step.quantity) || step.quantity <= 0 || step.quantity > 100000)
+    return err(appError('quantity-invalid', `${where}: a quantidade precisa ser maior que zero.`))
+  if (!Number.isInteger(step.unitCents) || step.unitCents < 0 || step.unitCents > MAX_CENTS)
+    return err(appError('price-invalid', `${where}: valor unitário inválido.`))
+  return ok({
+    title: title.value,
+    description: description.value,
+    billing: step.billing,
+    quantity: Math.round(step.quantity * 100) / 100,
+    unitCents: step.unitCents,
+  })
+}
+
 export function parseItem(item: ProposalItem, position: number): Result<ProposalItem> {
   const where = `Item ${position}`
   const title = text(item.title, `o nome do item ${position}`, 160, true)
   if (!title.ok) return title
-  const description = text(item.description, `a descrição do item ${position}`, 2000)
+  const description = text(item.description, `a descrição do item ${position}`, MAX_ITEM_DESCRIPTION)
   if (!description.ok) return description
   if (!BUSINESS_LINES.includes(item.line) || !BILLINGS.includes(item.billing))
     return err(appError('item-invalid', `${where}: linha ou cobrança inválida.`))
+  if (item.steps.length > MAX_STEPS_PER_ITEM)
+    return err(
+      appError('too-many-steps', `${where}: use até ${MAX_STEPS_PER_ITEM} etapas (agrupe as menores).`),
+    )
+  const steps: ProposalStep[] = []
+  for (const [index, step] of item.steps.entries()) {
+    const parsed = parseStep(step, position, index + 1)
+    if (!parsed.ok) return parsed
+    steps.push(parsed.value)
+  }
+  // Com etapas, o valor vem delas: cobrança, quantidade e valor do próprio item não valem.
+  if (steps.length > 0)
+    return ok({
+      line: item.line,
+      billing: 'unico',
+      title: title.value,
+      description: description.value,
+      quantity: 1,
+      unitCents: 0,
+      alternative: item.alternative === true,
+      steps,
+    })
   if (!Number.isFinite(item.quantity) || item.quantity <= 0 || item.quantity > 100000)
     return err(appError('quantity-invalid', `${where}: a quantidade precisa ser maior que zero.`))
   if (!Number.isInteger(item.unitCents) || item.unitCents < 0 || item.unitCents > MAX_CENTS)
@@ -49,6 +101,7 @@ export function parseItem(item: ProposalItem, position: number): Result<Proposal
     quantity: Math.round(item.quantity * 100) / 100,
     unitCents: item.unitCents,
     alternative: item.alternative === true,
+    steps: [],
   })
 }
 
@@ -110,6 +163,15 @@ export function checkSendable(draft: ProposalDraft): Result<void> {
   return ok(undefined)
 }
 
+/** Texto digitado nos campos de uma etapa → etapa do domínio. */
+export interface StepFormInput {
+  billing: ProposalStep['billing']
+  title: string
+  description: string
+  quantity: string
+  unitPrice: string
+}
+
 /** Texto digitado nos campos do item → item do domínio (quantidade "1,5" e valor "1.500,00"). */
 export function itemFromInput(input: {
   line: ProposalItem['line']
@@ -119,18 +181,34 @@ export function itemFromInput(input: {
   quantity: string
   unitPrice: string
   alternative?: boolean
+  steps?: readonly StepFormInput[]
 }): Result<ProposalItem> {
+  const steps: ProposalStep[] = []
+  for (const [index, step] of (input.steps ?? []).entries()) {
+    const unitCents = parseMoneyToCents(step.unitPrice)
+    if (unitCents === null)
+      return err(appError('price-invalid', `Etapa ${index + 1}: valor unitário inválido.`))
+    steps.push({
+      billing: step.billing,
+      title: step.title,
+      description: step.description,
+      quantity: Number(step.quantity.trim().replace(',', '.')),
+      unitCents,
+    })
+  }
   const quantity = Number(input.quantity.trim().replace(',', '.'))
-  const unitCents = parseMoneyToCents(input.unitPrice)
+  // Com etapas o valor do próprio item não conta; não reclama de um campo que a tela esconde.
+  const unitCents = steps.length > 0 ? 0 : parseMoneyToCents(input.unitPrice)
   if (unitCents === null) return err(appError('price-invalid', 'Valor unitário inválido.'))
   return ok({
     line: input.line,
     billing: input.billing,
     title: input.title,
     description: input.description,
-    quantity,
+    quantity: steps.length > 0 ? 1 : quantity,
     unitCents,
     alternative: input.alternative === true,
+    steps,
   })
 }
 

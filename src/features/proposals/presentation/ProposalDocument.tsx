@@ -1,17 +1,13 @@
+import { Fragment } from 'react'
+import { investmentLabel } from './investment'
+import { StepRows, StepsTable } from './ProposalSteps'
 import { groupByLine, itemTotalCents, proposalTotals, splitPlans } from '../domain/pricing'
-import {
-  BILLING_LABELS,
-  BUSINESS_LINE_LABELS,
-  formatProposalNumber,
-  type Billing,
-  type Proposal,
-} from '../domain/proposal'
+import { BILLING_LABELS, BUSINESS_LINE_LABELS, formatProposalNumber, type Proposal } from '../domain/proposal'
 import { formatCents, formatIsoDate, longDate } from '@/shared/kernel/money'
 import type { CompanySnapshot } from '@/shared/kernel/party-values'
 import { formatAddress } from '@/shared/kernel/party-values'
 import { Badge, Paper, RichText } from '@/shared/ui'
 
-const UNIT: Record<Billing, string> = { unico: '', mensal: '/mês', hora: '/hora' }
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /** Capa, seções numeradas e planos: o que o cliente recebe (e o que se imprime ou salva em PDF). */
@@ -96,10 +92,7 @@ export function ProposalDocument({
               {plans.map(({ item, index }) => (
                 <tr key={index} className={index === proposal.chosenPosition ? 'pr-doc__chosen' : undefined}>
                   <td>{item.title}</td>
-                  <td data-label="Investimento">
-                    {formatCents(itemTotalCents(item))}
-                    {UNIT[item.billing]}
-                  </td>
+                  <td data-label="Investimento">{investmentLabel(item)}</td>
                 </tr>
               ))}
             </tbody>
@@ -115,11 +108,9 @@ export function ProposalDocument({
                   </>
                 )}
               </h3>
-              <p className="pr-plan__price">
-                Investimento: {formatCents(itemTotalCents(item))}
-                {UNIT[item.billing]}
-              </p>
+              <p className="pr-plan__price">Investimento: {investmentLabel(item)}</p>
               {item.description && <RichText text={item.description} headingLevel={3} />}
+              {item.steps.length > 0 && <StepsTable item={item} />}
             </article>
           ))}
         </section>
@@ -144,22 +135,39 @@ export function ProposalDocument({
                   </tr>
                 </thead>
                 <tbody>
-                  {group.items.map((item, index) => (
-                    <tr key={index}>
-                      <td>
-                        {item.title}
-                        {item.description && (
-                          <div className="ds-paper-muted">
-                            <RichText text={item.description} headingLevel={3} />
-                          </div>
-                        )}
-                      </td>
-                      <td data-label="Cobrança">{BILLING_LABELS[item.billing]}</td>
-                      <td data-label="Qtd.">{String(item.quantity).replace('.', ',')}</td>
-                      <td data-label="Unitário">{formatCents(item.unitCents)}</td>
-                      <td data-label="Total">{formatCents(itemTotalCents(item))}</td>
-                    </tr>
-                  ))}
+                  {group.items.map((item, index) =>
+                    item.steps.length > 0 ? (
+                      <Fragment key={index}>
+                        <tr className="pr-doc__item-head">
+                          <td colSpan={4}>
+                            {item.title}
+                            {item.description && (
+                              <div className="ds-paper-muted">
+                                <RichText text={item.description} headingLevel={3} />
+                              </div>
+                            )}
+                          </td>
+                          <td data-label="Total">{investmentLabel(item)}</td>
+                        </tr>
+                        <StepRows item={item} />
+                      </Fragment>
+                    ) : (
+                      <tr key={index}>
+                        <td>
+                          {item.title}
+                          {item.description && (
+                            <div className="ds-paper-muted">
+                              <RichText text={item.description} headingLevel={3} />
+                            </div>
+                          )}
+                        </td>
+                        <td data-label="Cobrança">{BILLING_LABELS[item.billing]}</td>
+                        <td data-label="Qtd.">{String(item.quantity).replace('.', ',')}</td>
+                        <td data-label="Unitário">{formatCents(item.unitCents)}</td>
+                        <td data-label="Total">{formatCents(itemTotalCents(item))}</td>
+                      </tr>
+                    ),
+                  )}
                 </tbody>
               </table>
             </div>
